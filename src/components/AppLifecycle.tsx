@@ -1,0 +1,50 @@
+import { useEffect } from 'react';
+import { AppState } from 'react-native';
+
+import { syncBlockReminders } from '@/services/notifications';
+import { useClock } from '@/state/clock';
+import { useDatabase } from '@/state/database';
+import { useTimerStore } from '@/state/timerStore';
+
+/**
+ * App-wide lifecycle wiring:
+ * - When the app returns to the foreground, settle any timer session that ended in the background,
+ *   refresh the clock, and re-sync block reminders.
+ * - While a session is running, check once per second whether it has ended. The check derives
+ *   everything from timestamps; the interval only decides how quickly the UI notices.
+ */
+export function AppLifecycle() {
+  const db = useDatabase();
+  const running = useTimerStore((s) => s.state.status === 'running');
+
+  useEffect(() => {
+    void syncBlockReminders(db);
+    const sub = AppState.addEventListener('change', (status) => {
+      if (status === 'active') {
+        useClock.getState().tick();
+        void useTimerStore.getState().reconcile('resume');
+        void syncBlockReminders(db);
+      }
+    });
+    const clock = setInterval(() => useClock.getState().tick(), 30_000);
+    return () => {
+      sub.remove();
+      clearInterval(clock);
+    };
+  }, [db]);
+
+  useEffect(() => {
+    if (!running) return;
+    const check = () => {
+      const { state, reconcile } = useTimerStore.getState();
+      if (state.status === 'running' && state.endsAt !== null && state.endsAt <= Date.now()) {
+        void reconcile(AppState.currentState === 'active' ? 'tick' : 'resume');
+      }
+    };
+    check();
+    const id = setInterval(check, 1000);
+    return () => clearInterval(id);
+  }, [running]);
+
+  return null;
+}
