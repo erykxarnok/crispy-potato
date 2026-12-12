@@ -8,7 +8,15 @@ import type { Database } from '@/lib/db/types';
 import { createNodeDriver, createTestDatabase } from '@/test/nodeSqlite';
 
 import { exportAllData, resetAllData } from '../backupRepo';
-import { createBlock, deleteBlock, listBlocksForDate, listScheduledTaskIds, updateBlock } from '../blocksRepo';
+import {
+  createBlock,
+  deleteBlock,
+  listBlocksForDate,
+  listBlocksInRange,
+  listScheduledTaskIds,
+  listTaskIdsScheduledFrom,
+  updateBlock,
+} from '../blocksRepo';
 import { createCategory, deleteCategory, listCategories, updateCategory } from '../categoriesRepo';
 import { ValidationError } from '../errors';
 import { listRecentFocusSessions, listSessionsBetween, recordSession } from '../sessionsRepo';
@@ -120,6 +128,15 @@ describe('SQLite persistence', () => {
     expect(after.find((b) => b.id === block.id)?.taskId).toBeNull();
     await deleteBlock(db, block.id);
     expect(await listBlocksForDate(db, '2026-12-12')).toHaveLength(1);
+  });
+
+  it('finds tasks already on the calendar from a given day', async () => {
+    const past = await createTask(db, { title: 'Last week' });
+    const future = await createTask(db, { title: 'Next week' });
+    await createBlock(db, { date: '2026-12-01', startMinute: 540, endMinute: 600, taskId: past.id });
+    await createBlock(db, { date: '2026-12-20', startMinute: 540, endMinute: 600, taskId: future.id });
+    expect(await listTaskIdsScheduledFrom(db, '2026-12-12')).toEqual(new Set([future.id]));
+    expect((await listBlocksInRange(db, '2026-12-14', '2026-12-20')).map((b) => b.taskId)).toEqual([future.id]);
   });
 
   it('records focus sessions with task titles', async () => {

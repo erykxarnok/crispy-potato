@@ -193,3 +193,22 @@ export function timelineRange(blocks: readonly Span[], dayStartHour: number, day
   }
   return { startMinute: start, endMinute: Math.min(end, MINUTES_PER_DAY) };
 }
+
+/**
+ * Start minute for a new block of `duration` minutes on `date`: the first free slot from now
+ * (today) or from the start of the user's day, falling back to the earliest valid start.
+ */
+export function suggestBlockStart(
+  blocks: readonly Span[],
+  duration: number,
+  options: { isToday: boolean; nowMinute: number; dayStartHour: number; dayEndHour: number },
+): number {
+  const dayStart = options.dayStartHour * 60;
+  const dayEnd = options.dayEndHour * 60;
+  const from = options.isToday ? Math.max(options.nowMinute, dayStart) : dayStart;
+  const free =
+    findFreeSlot(blocks, duration, { from, dayStart, dayEnd }) ??
+    findFreeSlot(blocks, duration, { from, dayStart, dayEnd: MINUTES_PER_DAY });
+  if (free !== null) return free;
+  return Math.max(0, Math.min(ceilToStep(from), MINUTES_PER_DAY - duration));
+}

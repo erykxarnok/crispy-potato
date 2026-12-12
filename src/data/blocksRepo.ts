@@ -75,3 +75,12 @@ export async function listScheduledTaskIds(db: SqlExecutor, date: DayKey): Promi
   );
   return new Set(rows.map((r) => r.task_id));
 }
+
+/** Ids of tasks that have a block on `from` or any later day ("already on the calendar"). */
+export async function listTaskIdsScheduledFrom(db: SqlExecutor, from: DayKey): Promise<Set<string>> {
+  const rows = await db.all<{ task_id: string }>(
+    'SELECT DISTINCT task_id FROM time_blocks WHERE date >= ? AND task_id IS NOT NULL',
+    [from],
+  );
+  return new Set(rows.map((r) => r.task_id));
+}

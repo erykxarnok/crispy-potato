@@ -7,6 +7,7 @@ import {
   layoutBlocks,
   scheduledMinutes,
   snapMinute,
+  suggestBlockStart,
   timelineRange,
   upcomingBlocks,
   validateBlockInput,
@@ -78,5 +79,20 @@ describe('planner', () => {
     expect(snapMinute(553)).toBe(555);
     expect(timelineRange([b('a', 330, 400)], 7, 22)).toEqual({ startMinute: 300, endMinute: 1320 });
     expect(timelineRange([b('a', 1380, 1440)], 7, 22)).toEqual({ startMinute: 420, endMinute: 1440 });
+  });
+});
+
+describe('suggestBlockStart', () => {
+  const opts = { isToday: true, nowMinute: 610, dayStartHour: 8, dayEndHour: 18 };
+  it('starts at the next free slot after now on today', () => {
+    expect(suggestBlockStart([], 30, opts)).toBe(615);
+    expect(suggestBlockStart([{ startMinute: 600, endMinute: 660 }], 30, opts)).toBe(660);
+  });
+  it('starts at the beginning of the day on other days', () => {
+    expect(suggestBlockStart([], 30, { ...opts, isToday: false })).toBe(480);
+  });
+  it('spills past the end of the planned day, then clamps', () => {
+    expect(suggestBlockStart([{ startMinute: 480, endMinute: 1080 }], 60, { ...opts, isToday: false })).toBe(1080);
+    expect(suggestBlockStart([], 60, { ...opts, nowMinute: 1430 })).toBe(1380);
   });
 });
