@@ -1,28 +1,31 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { CycleDots } from '@/components/focus/CycleDots';
+import { FocusHero, PHASE_PASTEL } from '@/components/focus/FocusHero';
 import { FocusTaskCard } from '@/components/focus/FocusTaskCard';
+import { QuickFocus } from '@/components/focus/QuickFocus';
 import { SessionHistory } from '@/components/focus/SessionHistory';
 import { TimerDial } from '@/components/focus/TimerDial';
 import { TaskPickerSheet } from '@/components/planner/TaskPickerSheet';
+import { Doodle } from '@/components/ui/Doodle';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
 import { PressableScale } from '@/components/ui/PressableScale';
-import { Screen } from '@/components/ui/Screen';
-import { ScreenHeader } from '@/components/ui/ScreenHeader';
+import { SCREEN_GUTTER, Screen } from '@/components/ui/Screen';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Text } from '@/components/ui/Text';
 import { focusSecondsForTask } from '@/data/sessionsRepo';
-import { focusMinutesOf, pomodorosOf } from '@/domain/analytics';
-import { PHASE_LABELS, getDisplaySeconds, getProgress, type Phase } from '@/domain/timer';
+import { pomodorosOf } from '@/domain/analytics';
+import { rankTasks } from '@/domain/tasks';
+import { PHASE_LABELS, getDisplaySeconds, getProgress } from '@/domain/timer';
 import { useTicker } from '@/hooks/useTicker';
 import { useLookup } from '@/hooks/useLookup';
-import { endOfDayMs, formatClock, formatDuration, minuteOfDay, startOfDayMs } from '@/lib/dates';
-import { toggleTask } from '@/state/actions';
+import { endOfDayMs, formatClock, minuteOfDay, startOfDayMs } from '@/lib/dates';
+import { addTask, toggleTask } from '@/state/actions';
 import { useToday } from '@/state/clock';
 import { useDatabase } from '@/state/database';
 import { useLiveQuery } from '@/state/liveQuery';
@@ -37,7 +40,7 @@ const KEEP_AWAKE_TAG = 'dofirst-focus';
 export default function FocusScreen() {
   const db = useDatabase();
   const router = useRouter();
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const { width } = useWindowDimensions();
   const settings = useSettings();
   const today = useToday();
@@ -60,7 +63,11 @@ export default function FocusScreen() {
     timer.taskId ? focusSecondsForTask(d, timer.taskId) : 0,
   );
   const todaySessions = useSessionsBetween(startOfDayMs(today), endOfDayMs(today)).data ?? [];
-  const recent = useRecentFocusSessions(8);
+  const recent = useRecentFocusSessions(6);
+  const upNext = useMemo(
+    () => rankTasks(tasksQuery.data ?? [], { today }).filter((t) => t.id !== timer.taskId).slice(0, 6),
+    [tasksQuery.data, today, timer.taskId],
+  );
 
   // Keep the screen on while a session runs and this screen is visible.
   useFocusEffect(
@@ -73,9 +80,9 @@ export default function FocusScreen() {
     }, [running]),
   );
 
-  const phaseColor = (phase: Phase) => (phase === 'focus' ? colors.accent : colors.success);
-  const color = phaseColor(timer.phase);
-  const dialSize = Math.min(300, width - space.xl * 2 - space.xxxl);
+  const pastel = colors.pastel[PHASE_PASTEL[timer.phase]];
+  const dialSize = Math.min(260, width - SCREEN_GUTTER * 2 - 84);
+  const ringTrack = scheme === 'dark' ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.8)';
 
   const caption =
     timer.status === 'running' && timer.endsAt !== null
@@ -86,6 +93,11 @@ export default function FocusScreen() {
           ? 'Ready when you are'
           : 'Time to recharge';
 
+  const cycle =
+    timer.phase === 'focus'
+      ? `Session ${Math.min(timer.completedFocusCount + 1, settings.longBreakInterval)} of ${settings.longBreakInterval}`
+      : PHASE_LABELS[timer.phase];
+
   const primary =
     timer.status === 'running'
       ? { label: 'Pause', icon: 'pause' as const, onPress: () => void pause() }
@@ -95,28 +107,38 @@ export default function FocusScreen() {
 
   const canReset = timer.status !== 'idle' || timer.completedFocusCount > 0;
   const showCompletion = lastCompletion !== null && timer.status === 'idle';
-  const todayFocus = focusMinutesOf(todaySessions);
-  const todayPomodoros = pomodorosOf(todaySessions);
 
   return (
-    <Screen withTabBar>
-      <ScreenHeader
-        title="Focus"
-        subtitle={
-          todayPomodoros > 0 || todayFocus > 0
-            ? `${todayPomodoros} ${todayPomodoros === 1 ? 'pomodoro' : 'pomodoros'} · ${formatDuration(todayFocus)} today`
-            : `${settings.focusMinutes} min focus · ${settings.shortBreakMinutes} min break`
-        }
-        right={<IconButton icon="chart" variant="filled" accessibilityLabel="Focus insights" onPress={() => router.push('/analytics')} />}
-      />
+    <Screen withTabBar safeTop={false}>
+      <FocusHero
+        phase={timer.phase}
+        dialSize={dialSize}
+        top={
+          <View style={styles.heroTop}>
+            <View style={[styles.cyclePill, { backgroundColor: scheme === 'dark' ? colors.surface : 'rgba(255,255,255,0.7)' }]}>
+              <Icon name="focus" size={15} color={pastel.ink} strokeWidth={2.2} />
+              <Text variant="subhead">{cycle}</Text>
+            </View>
+            <IconButton icon="chart" variant="circle" accessibilityLabel="Focus insights" onPress={() => router.push('/analytics')} />
+          </View>
+        }>
+        <TimerDial
+          size={dialSize}
+          phase={timer.phase}
+          status={timer.status}
+          seconds={seconds}
+          progress={progress}
+          color={colors.accent}
+          trackColor={ringTrack}
+          caption={caption}
+        />
+      </FocusHero>
 
       {showCompletion ? (
-        <View style={[styles.banner, { backgroundColor: lastCompletion.phase === 'focus' ? colors.successSoft : colors.accentSoft }]} accessibilityLiveRegion="polite">
-          <Icon name={lastCompletion.phase === 'focus' ? 'check' : 'bolt'} size={20} color={lastCompletion.phase === 'focus' ? colors.success : colors.accent} strokeWidth={2.2} />
+        <View style={[styles.banner, { backgroundColor: colors.pastel.mint.bg }]} accessibilityLiveRegion="polite">
+          <Doodle name={lastCompletion.phase === 'focus' ? 'agave' : 'cup'} size={44} />
           <View style={styles.flex}>
-            <Text variant="calloutStrong">
-              {lastCompletion.phase === 'focus' ? 'Focus session complete' : 'Break is over'}
-            </Text>
+            <Text variant="calloutStrong">{lastCompletion.phase === 'focus' ? 'Focus session complete' : 'Break is over'}</Text>
             <Text variant="footnote" tone="secondary">
               {lastCompletion.phase === 'focus'
                 ? `Nice work. Take a ${timer.phase === 'long_break' ? 'long' : 'short'} break before the next one.`
@@ -127,30 +149,36 @@ export default function FocusScreen() {
         </View>
       ) : null}
 
-      <View style={styles.dialArea}>
-        <TimerDial size={dialSize} phase={timer.phase} status={timer.status} seconds={seconds} progress={progress} color={color} caption={caption} />
-        <CycleDots completed={timer.completedFocusCount} total={settings.longBreakInterval} inFocus={timer.phase === 'focus' && timer.status !== 'idle'} color={colors.accent} />
-      </View>
+      <FocusTaskCard
+        task={task}
+        focusedMinutes={Math.round((focusedQuery.data ?? 0) / 60)}
+        pomodorosToday={pomodorosOf(todaySessions)}
+        onChoose={() => setPicking(true)}
+        onToggleDone={(t) => void toggleTask(db, t)}
+      />
 
-      <View style={styles.controls}>
-        <ControlButton icon="reset" label="Reset" disabled={!canReset} onPress={() => void reset()} hint={timer.status === 'idle' ? 'Starts a new cycle' : 'Restarts this session'} />
-        <PressableScale
-          onPress={primary.onPress}
-          activeScale={0.95}
-          accessibilityRole="button"
-          accessibilityLabel={primary.label}
-          style={[styles.primary, { backgroundColor: color }]}>
-          <Icon name={primary.icon} size={22} color={colors.onAccent} strokeWidth={2.2} />
-          <Text variant="bodyStrong" color={colors.onAccent}>
-            {primary.label}
-          </Text>
-        </PressableScale>
-        <ControlButton
-          icon="skip"
-          label="Skip"
-          onPress={() => void skip()}
-          hint={timer.phase === 'focus' ? 'Ends focus early and moves to a break' : 'Ends the break and moves to focus'}
-        />
+      <View style={styles.controlsBlock}>
+        <View style={[styles.controls, { borderColor: colors.border }]}>
+          <ControlButton icon="reset" label="Reset" disabled={!canReset} onPress={() => void reset()} hint={timer.status === 'idle' ? 'Starts a new cycle' : 'Restarts this session'} />
+          <PressableScale
+            onPress={primary.onPress}
+            activeScale={0.96}
+            accessibilityRole="button"
+            accessibilityLabel={primary.label}
+            style={[styles.primary, { backgroundColor: pastel.bg }]}>
+            <Icon name={primary.icon} size={19} color={colors.text} />
+            <Text variant="bodyStrong" numberOfLines={1}>
+              {primary.label}
+            </Text>
+          </PressableScale>
+          <ControlButton
+            icon="skip"
+            label="Skip"
+            onPress={() => void skip()}
+            hint={timer.phase === 'focus' ? 'Ends focus early and moves to a break' : 'Ends the break and moves to focus'}
+          />
+        </View>
+        <CycleDots completed={timer.completedFocusCount} total={settings.longBreakInterval} inFocus={timer.phase === 'focus' && timer.status !== 'idle'} color={colors.accent} />
       </View>
 
       {timerError ? (
@@ -159,11 +187,13 @@ export default function FocusScreen() {
         </Text>
       ) : null}
 
-      <FocusTaskCard
-        task={task}
-        focusedMinutes={Math.round((focusedQuery.data ?? 0) / 60)}
-        onChoose={() => setPicking(true)}
-        onToggleDone={(t) => void toggleTask(db, t)}
+      <QuickFocus
+        suggestions={upNext}
+        onPick={(t) => void selectTask(t.id)}
+        onCreate={async (title) => {
+          const created = await addTask(db, { title, dueDate: today });
+          await selectTask(created.id);
+        }}
       />
 
       <View style={styles.section}>
@@ -175,7 +205,7 @@ export default function FocusScreen() {
         {recent.data && recent.data.length > 0 ? (
           <SessionHistory sessions={recent.data} today={today} />
         ) : recent.data ? (
-          <EmptyState compact icon="hourglass" title="No sessions yet" message="Finished focus sessions appear here, with the task you worked on." />
+          <EmptyState compact doodle="candle" title="No sessions yet" message="Finished focus sessions appear here, with the task you worked on." />
         ) : null}
       </View>
 
@@ -203,21 +233,20 @@ function ControlButton({ icon, label, onPress, disabled, hint }: { icon: 'reset'
       accessibilityLabel={label}
       accessibilityHint={hint}
       accessibilityState={{ disabled: !!disabled }}
-      style={[styles.secondary, { backgroundColor: colors.surfaceMuted, opacity: disabled ? 0.4 : 1 }]}>
+      style={[styles.secondary, { backgroundColor: colors.surface }]}>
       <Icon name={icon} size={20} color={colors.text} />
-      <Text variant="caption" tone="secondary">
-        {label}
-      </Text>
     </PressableScale>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  banner: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, borderRadius: radius.lg },
-  dialArea: { alignItems: 'center', gap: space.lg, paddingTop: space.sm },
-  controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.lg },
-  primary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, height: 60, minWidth: 150, paddingHorizontal: space.xxl, borderRadius: radius.pill },
-  secondary: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center', gap: 1 },
+  heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  cyclePill: { flexDirection: 'row', alignItems: 'center', gap: space.xs + 2, height: 40, paddingHorizontal: space.lg, borderRadius: radius.pill },
+  banner: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md + 2, borderRadius: radius.lg },
+  controlsBlock: { gap: space.lg },
+  controls: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.xs + 2, borderRadius: radius.pill, borderWidth: 1 },
+  primary: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, height: 52, borderRadius: radius.pill },
+  secondary: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
   section: { gap: space.md },
 });

@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { haptics } from '@/services/haptics';
 import { useTheme } from '@/theme/theme';
-import { elevation, radius, space } from '@/theme/tokens';
+import { radius, space } from '@/theme/tokens';
 
 import { PressableScale } from './PressableScale';
 import { Text } from './Text';
@@ -19,10 +19,11 @@ export interface SegmentedControlProps<T extends string | number> {
   accessibilityLabel: string;
 }
 
+/** A row of separate pills (Day · Week · Month); the selected one fills pink. */
 export function SegmentedControl<T extends string | number>({ options, value, onChange, accessibilityLabel }: SegmentedControlProps<T>) {
-  const { colors, scheme } = useTheme();
+  const { colors } = useTheme();
   return (
-    <View accessibilityRole="tablist" accessibilityLabel={accessibilityLabel} style={[styles.track, { backgroundColor: colors.surfaceMuted }]}>
+    <View accessibilityRole="tablist" accessibilityLabel={accessibilityLabel} style={styles.track}>
       {options.map((option) => {
         const selected = option.value === value;
         return (
@@ -40,9 +41,11 @@ export function SegmentedControl<T extends string | number>({ options, value, on
             }}
             style={[
               styles.segment,
-              selected && [{ backgroundColor: scheme === 'dark' ? colors.surfacePressed : colors.surface }, elevation(colors, 1)],
+              selected
+                ? { backgroundColor: colors.selected.bg, borderColor: colors.selected.bg }
+                : { borderColor: colors.borderStrong },
             ]}>
-            <Text variant="subhead" tone={selected ? 'primary' : 'secondary'} numberOfLines={1}>
+            <Text variant="callout" color={selected ? colors.selected.ink : colors.text} numberOfLines={1}>
               {option.label}
             </Text>
           </PressableScale>
@@ -53,11 +56,12 @@ export function SegmentedControl<T extends string | number>({ options, value, on
 }
 
 const styles = StyleSheet.create({
-  track: { flexDirection: 'row', borderRadius: radius.md, padding: 3, gap: 3 },
+  track: { flexDirection: 'row', gap: space.sm },
   segment: {
     flex: 1,
-    height: 34,
-    borderRadius: radius.sm + 1,
+    height: 40,
+    borderRadius: radius.pill,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: space.sm,

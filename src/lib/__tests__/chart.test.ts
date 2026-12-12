@@ -1,4 +1,4 @@
-import { compactNumber, niceScale } from '../chart';
+import { average, compactNumber, niceScale } from '../chart';
 
 describe('niceScale', () => {
   it('rounds the top up to a clean step', () => {
@@ -17,5 +17,12 @@ describe('compactNumber', () => {
     expect(compactNumber(950)).toBe('950');
     expect(compactNumber(1240)).toBe('1.2K');
     expect(compactNumber(12_400)).toBe('12K');
+  });
+});
+
+describe('average', () => {
+  it('averages values and treats an empty list as zero', () => {
+    expect(average([10, 20, 0, 30])).toBe(15);
+    expect(average([])).toBe(0);
   });
 });

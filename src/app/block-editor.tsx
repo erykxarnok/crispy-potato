@@ -8,6 +8,7 @@ import { TimePickerSheet } from '@/components/pickers/TimePickerSheet';
 import { TaskPickerSheet } from '@/components/planner/TaskPickerSheet';
 import { DEFAULT_BLOCK_MINUTES } from '@/components/planner/UnscheduledSheet';
 import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chip';
 import { FormSection } from '@/components/ui/FormSection';
 import { Icon } from '@/components/ui/Icon';
@@ -231,7 +232,7 @@ function BlockForm({ block, tasks, initial }: { block: TimeBlock | null; tasks: 
           contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xxxl }]}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag">
-          <View style={styles.titleBlock}>
+          <Card style={styles.titleCard}>
             <TextField
               variant="bare"
               value={form.title}
@@ -248,7 +249,7 @@ function BlockForm({ block, tasks, initial }: { block: TimeBlock | null; tasks: 
                 Uses the task’s title. Type to rename this block.
               </Text>
             ) : null}
-          </View>
+          </Card>
 
           <FormSection label="Task">
             <ValueButton
@@ -315,16 +316,19 @@ function BlockForm({ block, tasks, initial }: { block: TimeBlock | null; tasks: 
           ) : null}
 
           <FormSection label="Notes">
-            <TextField
-              value={form.notes}
+            <Card style={styles.notesCard}>
+              <TextField
+                variant="bare"
+                value={form.notes}
               onChangeText={(v) => patch({ notes: v })}
-              placeholder="Agenda, links, what done looks like"
-              multiline
-              maxLength={1000}
-              error={errors.notes}
-              accessibilityLabel="Notes"
-              style={styles.notes}
-            />
+                placeholder="Agenda, links, what done looks like"
+                multiline
+                maxLength={1000}
+                error={errors.notes}
+                accessibilityLabel="Notes"
+                style={styles.notes}
+              />
+            </Card>
           </FormSection>
 
           {block ? (
@@ -333,7 +337,7 @@ function BlockForm({ block, tasks, initial }: { block: TimeBlock | null; tasks: 
                 <Button
                   label="Focus on this task"
                   icon="play"
-                  variant="secondary"
+                  variant="primary"
                   onPress={() => {
                     router.back();
                     void launchFocus(linkedTask.id);
@@ -379,12 +383,13 @@ function BlockForm({ block, tasks, initial }: { block: TimeBlock | null; tasks: 
 const styles = StyleSheet.create({
   root: { flex: 1 },
   content: { padding: space.xl, gap: space.xxl },
-  titleBlock: { gap: space.xs },
+  titleCard: { gap: space.xs, paddingVertical: space.md },
+  notesCard: { paddingVertical: space.sm },
   titleInput: { fontSize: 22, lineHeight: 28, fontWeight: '600', letterSpacing: -0.3, paddingVertical: space.xs },
   timeRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   flex: { flex: 1 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   warning: { flexDirection: 'row', gap: space.md, padding: space.lg, borderRadius: radius.lg },
-  notes: { minHeight: 88, textAlignVertical: 'top' },
+  notes: { minHeight: 88, paddingVertical: space.xs, textAlignVertical: 'top' },
   actions: { gap: space.sm },
 });

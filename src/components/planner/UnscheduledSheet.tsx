@@ -6,6 +6,7 @@ import { useTheme } from '@/theme/theme';
 import { radius, space } from '@/theme/tokens';
 
 import { QuadrantBadge } from '../tasks/QuadrantBadge';
+import { Doodle } from '../ui/Doodle';
 import { Icon } from '../ui/Icon';
 import { PressableScale } from '../ui/PressableScale';
 import { Sheet } from '../ui/Sheet';
@@ -35,7 +36,7 @@ export function UnscheduledSheet({ visible, tasks, dayLabel, onClose, onQuickSch
       subtitle={tasks.length > 0 ? `Tap + to place a task in the next free slot ${dayLabel.toLowerCase()}.` : undefined}>
       {tasks.length === 0 ? (
         <View style={styles.empty}>
-          <Icon name="check" size={22} color={colors.success} strokeWidth={2.2} />
+          <Doodle name="agave" size={56} />
           <Text variant="callout" tone="secondary" align="center">
             Every open task has a time on your calendar.
           </Text>
@@ -65,8 +66,8 @@ export function UnscheduledSheet({ visible, tasks, dayLabel, onClose, onQuickSch
               activeScale={0.9}
               hitSlop={6}
               accessibilityLabel={`Add ${task.title} to the next free slot`}
-              style={[styles.add, { backgroundColor: colors.accentSoft }]}>
-              <Icon name="plus" size={18} color={colors.accent} strokeWidth={2.2} />
+              style={[styles.add, { backgroundColor: colors.accent }]}>
+              <Icon name="plus" size={18} color={colors.onAccent} strokeWidth={2.2} />
             </PressableScale>
           </View>
         ))
@@ -77,7 +78,7 @@ export function UnscheduledSheet({ visible, tasks, dayLabel, onClose, onQuickSch
 
 const styles = StyleSheet.create({
   empty: { alignItems: 'center', gap: space.sm, paddingVertical: space.xl },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingLeft: space.md + 2, paddingRight: space.sm, paddingVertical: space.sm + 2, borderRadius: radius.md },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingLeft: space.lg, paddingRight: space.sm, paddingVertical: space.sm + 2, borderRadius: radius.md + 2 },
   body: { flex: 1, gap: 4 },
   meta: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   add: { width: 38, height: 38, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },

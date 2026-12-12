@@ -16,6 +16,7 @@ import { configureNotifications } from '@/services/notifications';
 import { DatabaseProvider } from '@/state/database';
 import { useSettingsStore } from '@/state/settingsStore';
 import { useTimerStore } from '@/state/timerStore';
+import { loadAppFonts } from '@/theme/fonts';
 import { AppThemeProvider, useTheme } from '@/theme/theme';
 import { palettes } from '@/theme/tokens';
 
@@ -24,7 +25,8 @@ void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 type BootState = { status: 'loading' } | { status: 'ready'; db: Database } | { status: 'error'; message: string };
 
 async function boot(): Promise<Database> {
-  const db = await openAppDatabase();
+  // The font loads alongside the database; a font failure never blocks the app.
+  const [db] = await Promise.all([openAppDatabase(), loadAppFonts()]);
   useSettingsStore.getState().hydrate(await loadSettings(db));
   await useTimerStore.getState().hydrate(db);
   await configureNotifications().catch((e) => console.warn('Notifications unavailable', e));

@@ -4,15 +4,18 @@ import { useEffect, useState } from 'react';
 import { AppState, Linking, Platform, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { Doodle } from '@/components/ui/Doodle';
 import { ListGroup, ListRow, ToggleRow } from '@/components/ui/ListRow';
 import { Screen } from '@/components/ui/Screen';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { StackHeader } from '@/components/ui/StackHeader';
 import { Stepper } from '@/components/ui/Stepper';
 import { Text } from '@/components/ui/Text';
+import { TextField } from '@/components/ui/TextField';
 import { Wordmark } from '@/components/ui/Wordmark';
 import { resetAllData } from '@/data/backupRepo';
-import { DEFAULT_SETTINGS, SETTING_LIMITS, type Settings, type ThemeMode } from '@/domain/settings';
+import { DEFAULT_SETTINGS, normalizeUserName, SETTING_LIMITS, USER_NAME_MAX_LENGTH, type Settings, type ThemeMode } from '@/domain/settings';
 import { confirmAction, showMessage } from '@/lib/confirm';
 import { formatHourLabel } from '@/lib/dates';
 import { exportData } from '@/services/backup';
@@ -58,6 +61,55 @@ function usePermissionState(): [PermissionState | null, () => void] {
     };
   }, [version]);
   return [state, () => setVersion((v) => v + 1)];
+}
+
+/** Optional first name for the Today greeting; saved when the field loses focus or on Done. */
+function ProfileCard({ name, onSave }: { name: string; onSave: (name: string) => void }) {
+  const { colors } = useTheme();
+  const [draft, setDraft] = useState(name);
+  // Follow outside changes (a data reset) while the field is not being edited.
+  const [lastSaved, setLastSaved] = useState(name);
+  if (name !== lastSaved) {
+    setLastSaved(name);
+    setDraft(name);
+  }
+  const commit = () => {
+    const clean = normalizeUserName(draft);
+    setDraft(clean);
+    if (clean !== name) onSave(clean);
+  };
+  return (
+    <Card style={styles.profile}>
+      <View style={styles.profileHead}>
+        <View style={[styles.avatar, { backgroundColor: colors.pastel.pink.bg }]}>
+          <Doodle name="faceBold" size={46} />
+        </View>
+        <View style={styles.profileText}>
+          <Text variant="title3" numberOfLines={1}>
+            {name ? `Hi, ${name}` : 'Hi there'}
+          </Text>
+          <Text variant="footnote" tone="secondary">
+            No account needed. Everything stays on this device.
+          </Text>
+        </View>
+      </View>
+      <TextField
+        label="Your name"
+        placeholder="Optional"
+        value={draft}
+        onChangeText={setDraft}
+        onBlur={commit}
+        onSubmitEditing={commit}
+        maxLength={USER_NAME_MAX_LENGTH}
+        autoCapitalize="words"
+        autoCorrect={false}
+        autoComplete="given-name"
+        textContentType="givenName"
+        returnKeyType="done"
+        accessibilityHint="Used in the greeting on Today"
+      />
+    </Card>
+  );
 }
 
 export default function SettingsScreen() {
@@ -127,6 +179,8 @@ export default function SettingsScreen() {
 
   return (
     <Screen safeTop={false} header={<StackHeader title="Settings" />}>
+      <ProfileCard name={settings.userName} onSave={(userName) => void update({ userName })} />
+
       <ListGroup title="Appearance">
         <View style={styles.padded}>
           <SegmentedControl
@@ -142,24 +196,28 @@ export default function SettingsScreen() {
         <ListRow
           title="Focus"
           icon="focus"
+          pastel="pink"
           showChevron={false}
           right={<Stepper label="Focus length" value={settings.focusMinutes} {...SETTING_LIMITS.focusMinutes} step={5} format={minutes} onChange={(v) => void update({ focusMinutes: v })} />}
         />
         <ListRow
           title="Short break"
           icon="coffee"
+          pastel="mint"
           showChevron={false}
           right={<Stepper label="Short break length" value={settings.shortBreakMinutes} {...SETTING_LIMITS.shortBreakMinutes} format={minutes} onChange={(v) => void update({ shortBreakMinutes: v })} />}
         />
         <ListRow
           title="Long break"
           icon="coffee"
+          pastel="sky"
           showChevron={false}
           right={<Stepper label="Long break length" value={settings.longBreakMinutes} {...SETTING_LIMITS.longBreakMinutes} step={5} format={minutes} onChange={(v) => void update({ longBreakMinutes: v })} />}
         />
         <ListRow
           title="Long break after"
           icon="reset"
+          pastel="lavender"
           showChevron={false}
           right={
             <Stepper
@@ -177,12 +235,14 @@ export default function SettingsScreen() {
         <ListRow
           title="Day starts"
           icon="today"
+          pastel="peach"
           showChevron={false}
           right={<Stepper label="Day starts at" value={settings.dayStartHour} {...SETTING_LIMITS.dayStartHour} format={(h) => formatHourLabel(h)} onChange={(v) => void update({ dayStartHour: v })} />}
         />
         <ListRow
           title="Day ends"
           icon="moon"
+          pastel="lavender"
           showChevron={false}
           right={<Stepper label="Day ends at" value={settings.dayEndHour} {...SETTING_LIMITS.dayEndHour} format={(h) => (h === 24 ? 'Midnight' : formatHourLabel(h))} onChange={(v) => void update({ dayEndHour: v })} />}
         />
@@ -223,6 +283,7 @@ export default function SettingsScreen() {
           title="Timer alerts"
           subtitle="When a focus session or break ends"
           icon="bell"
+          pastel="pink"
           value={settings.timerNotifications}
           disabled={notificationsUnsupported}
           onValueChange={(v) => void update({ timerNotifications: v })}
@@ -231,6 +292,7 @@ export default function SettingsScreen() {
           title="Block reminders"
           subtitle="Before a planned time block starts"
           icon="planner"
+          pastel="sky"
           value={settings.blockReminders}
           disabled={notificationsUnsupported}
           onValueChange={(v) => void update({ blockReminders: v })}
@@ -239,6 +301,7 @@ export default function SettingsScreen() {
           <ListRow
             title="Remind me"
             icon="clock"
+            pastel="lime"
             showChevron={false}
             right={
               <Stepper
@@ -255,9 +318,9 @@ export default function SettingsScreen() {
       </ListGroup>
 
       <ListGroup title="General" footer={Platform.OS === 'web' ? 'Haptic feedback is only available on phones.' : undefined}>
-        <ToggleRow title="Haptic feedback" icon="bolt" value={settings.hapticsEnabled} disabled={Platform.OS === 'web'} onValueChange={(v) => void update({ hapticsEnabled: v })} />
-        <ListRow title="Categories" icon="tag" onPress={() => router.push('/categories')} />
-        <ListRow title="Insights" icon="chart" onPress={() => router.push('/analytics')} />
+        <ToggleRow title="Haptic feedback" icon="bolt" pastel="lime" value={settings.hapticsEnabled} disabled={Platform.OS === 'web'} onValueChange={(v) => void update({ hapticsEnabled: v })} />
+        <ListRow title="Categories" icon="tag" pastel="peach" onPress={() => router.push('/categories')} />
+        <ListRow title="Insights" icon="chart" pastel="sky" onPress={() => router.push('/analytics')} />
       </ListGroup>
 
       <ListGroup title="Your data" footer="doFirst keeps everything on this device. There is no account and nothing is sent anywhere.">
@@ -265,6 +328,7 @@ export default function SettingsScreen() {
           title={busy === 'export' ? 'Exporting…' : 'Export data'}
           subtitle="Save a JSON copy of all your data"
           icon="share"
+          pastel="mint"
           onPress={busy ? undefined : () => void onExport()}
         />
         <ListRow
@@ -292,5 +356,9 @@ const styles = StyleSheet.create({
   flex: { flexGrow: 1 },
   weekControl: { minWidth: 190, flexGrow: 1 },
   notice: { margin: space.md, padding: space.md, borderRadius: radius.md, gap: space.xs, alignItems: 'flex-start' },
+  profile: { gap: space.lg },
+  profileHead: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  avatar: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
+  profileText: { flex: 1, gap: 2 },
   about: { alignItems: 'center', gap: space.xs, paddingVertical: space.lg },
 });

@@ -2,6 +2,8 @@ export type ThemeMode = 'system' | 'light' | 'dark';
 export type WeekStart = 0 | 1;
 
 export interface Settings {
+  /** Optional first name for the greeting ("Good morning, Sam"). Empty means no name. */
+  userName: string;
   themeMode: ThemeMode;
   focusMinutes: number;
   shortBreakMinutes: number;
@@ -24,6 +26,7 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
+  userName: '',
   themeMode: 'system',
   focusMinutes: 25,
   shortBreakMinutes: 5,
@@ -49,6 +52,38 @@ export const SETTING_LIMITS = {
 } as const;
 
 type NumericKey = keyof typeof SETTING_LIMITS;
+
+export const USER_NAME_MAX_LENGTH = 30;
+
+/**
+ * Cleans a display name: strips control characters and broken emoji halves, collapses whitespace,
+ * trims, and caps the length by code point (an emoji is never split). Non-strings become ''.
+ */
+export function normalizeUserName(value: unknown): string {
+  const text = typeof value === 'string' ? value : typeof value === 'number' ? String(value) : '';
+  const clean = text.replace(/[\u0000-\u001F\u007F-\u009F]/g, ' ').replace(/\s+/g, ' ').trim();
+  return Array.from(clean)
+    .filter((ch) => !isLoneSurrogate(ch))
+    .slice(0, USER_NAME_MAX_LENGTH)
+    .join('')
+    .trim();
+}
+
+/** Half of an emoji left behind by a cut-off paste or input limit. */
+function isLoneSurrogate(ch: string): boolean {
+  const code = ch.charCodeAt(0);
+  return ch.length === 1 && code >= 0xd800 && code <= 0xdfff;
+}
+
+/** Stored strings are JSON-encoded; decode only real JSON string literals (a name like "123" stays text). */
+function decodeString(value: unknown): unknown {
+  if (typeof value !== 'string' || !value.startsWith('"')) return value;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return value;
+  }
+}
 
 export const SETTING_KEYS = Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[];
 
@@ -90,6 +125,7 @@ export function normalizeSettings(raw: Record<string, unknown>): Settings {
   const weekStartsOn: WeekStart = weekRaw === 0 || weekRaw === 1 ? weekRaw : d.weekStartsOn;
 
   return {
+    userName: normalizeUserName(decodeString(raw.userName)),
     themeMode,
     focusMinutes: clampInt(value('focusMinutes'), 'focusMinutes', d.focusMinutes),
     shortBreakMinutes: clampInt(value('shortBreakMinutes'), 'shortBreakMinutes', d.shortBreakMinutes),

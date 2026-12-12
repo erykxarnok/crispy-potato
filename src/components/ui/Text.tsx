@@ -1,5 +1,6 @@
-import { Text as RNText, type TextProps as RNTextProps } from 'react-native';
+import { Text as RNText, StyleSheet, type TextProps as RNTextProps } from 'react-native';
 
+import { applyFont } from '@/theme/fonts';
 import { useTheme } from '@/theme/theme';
 import { typography, type TypographyVariant } from '@/theme/tokens';
 
@@ -24,11 +25,11 @@ export function Text({ variant = 'body', tone = 'primary', color, align, style, 
     warning: colors.warning,
     danger: colors.danger,
   };
-  return (
-    <RNText
-      maxFontSizeMultiplier={1.6}
-      style={[typography[variant], { color: color ?? toneColor[tone] }, align && { textAlign: align }, style]}
-      {...rest}
-    />
-  );
+  const flat = StyleSheet.flatten([
+    typography[variant],
+    { color: color ?? toneColor[tone] },
+    align && { textAlign: align },
+    style,
+  ]);
+  return <RNText maxFontSizeMultiplier={1.6} style={applyFont(flat)} {...rest} />;
 }

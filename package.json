@@ -17,6 +17,7 @@
     "check": "npm run typecheck && npm run lint && npm test"
   },
   "dependencies": {
+    "@expo-google-fonts/jost": "^0.4.2",
     "@react-native-community/datetimepicker": "9.2.1",
     "expo": "~58.1.3",
     "expo-constants": "~58.0.16",

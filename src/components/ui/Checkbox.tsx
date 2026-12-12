@@ -17,7 +17,7 @@ export interface CheckboxProps {
 }
 
 /** Round completion control with an animated fill. */
-export function Checkbox({ checked, onChange, label, color, size = 24 }: CheckboxProps) {
+export function Checkbox({ checked, onChange, label, color, size = 26 }: CheckboxProps) {
   const { colors } = useTheme();
   const tint = color ?? colors.accent;
   const progress = useSharedValue(checked ? 1 : 0);
@@ -57,5 +57,5 @@ export function Checkbox({ checked, onChange, label, color, size = 24 }: Checkbo
 }
 
 const styles = StyleSheet.create({
-  ring: { borderWidth: 1.75, alignItems: 'center', justifyContent: 'center' },
+  ring: { borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
 });

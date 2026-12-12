@@ -36,14 +36,14 @@ export function CalendarGrid({ value, today, weekStartsOn, onSelect, marked }: C
 
   return (
     <View style={styles.wrap}>
-      <View style={styles.header}>
-        <Text variant="title3" accessibilityRole="header" accessibilityLiveRegion="polite">
-          {formatMonthYear(month)}
-        </Text>
-        <View style={styles.nav}>
-          <IconButton icon="chevronLeft" size={34} iconSize={18} variant="filled" accessibilityLabel="Previous month" onPress={() => setMonth(addMonths(month, -1))} />
-          <IconButton icon="chevronRight" size={34} iconSize={18} variant="filled" accessibilityLabel="Next month" onPress={() => setMonth(addMonths(month, 1))} />
+      <View style={[styles.header, { borderColor: colors.border }]}>
+        <IconButton icon="arrowLeft" size={38} iconSize={18} variant="soft" accessibilityLabel="Previous month" onPress={() => setMonth(addMonths(month, -1))} />
+        <View style={[styles.monthPill, { backgroundColor: colors.selected.bg }]}>
+          <Text variant="calloutStrong" color={colors.selected.ink} accessibilityRole="header" accessibilityLiveRegion="polite" numberOfLines={1}>
+            {formatMonthYear(month)}
+          </Text>
         </View>
+        <IconButton icon="arrowRight" size={38} iconSize={18} variant="soft" accessibilityLabel="Next month" onPress={() => setMonth(addMonths(month, 1))} />
       </View>
       <View style={styles.week}>
         {weekdayInitials(weekStartsOn).map((d, i) => (
@@ -83,7 +83,7 @@ export function CalendarGrid({ value, today, weekStartsOn, onSelect, marked }: C
                     {fromDayKey(day).getDate()}
                   </Text>
                 </View>
-                {marked?.has(day) && !selected ? <View style={[styles.mark, { backgroundColor: colors.accent }]} /> : null}
+                {marked?.has(day) && !selected ? <View style={[styles.mark, { backgroundColor: colors.highlight }]} /> : null}
               </PressableScale>
             );
           })}
@@ -95,8 +95,16 @@ export function CalendarGrid({ value, today, weekStartsOn, onSelect, marked }: C
 
 const styles = StyleSheet.create({
   wrap: { gap: space.xs },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.sm },
-  nav: { flexDirection: 'row', gap: space.sm },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    padding: space.xs + 1,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    marginBottom: space.md,
+  },
+  monthPill: { flex: 1, height: 38, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.md },
   week: { flexDirection: 'row' },
   cell: { flex: 1, alignItems: 'center', height: 44, justifyContent: 'center' },
   day: { width: 38, height: 38, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },

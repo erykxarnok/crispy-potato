@@ -35,13 +35,13 @@ export default function CategoriesScreen() {
   return (
     <Screen
       safeTop={false}
-      header={<StackHeader title="Categories" right={<IconButton icon="plus" accessibilityLabel="New category" onPress={() => setEditing({ mode: 'new' })} />} />}>
+      header={<StackHeader title="Categories" right={<IconButton icon="plus" variant="pink" size={40} accessibilityLabel="New category" onPress={() => setEditing({ mode: 'new' })} />} />}>
       {categoriesQuery.error ? (
         <ErrorState message={categoriesQuery.error.message} />
       ) : !categories ? (
         <LoadingState />
       ) : categories.length === 0 ? (
-        <EmptyState icon="tag" title="No categories" message="Group tasks by area of your life or work." actionLabel="New category" onAction={() => setEditing({ mode: 'new' })} />
+        <EmptyState doodle="stones" title="No categories" message="Group tasks by area of your life or work." actionLabel="New category" onAction={() => setEditing({ mode: 'new' })} />
       ) : (
         <ListGroup footer="Deleting a category keeps its tasks; they simply become uncategorized.">
           {categories.map((c) => (

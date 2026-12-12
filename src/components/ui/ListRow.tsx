@@ -3,7 +3,7 @@ import { StyleSheet, Switch, View } from 'react-native';
 
 import { haptics } from '@/services/haptics';
 import { useTheme } from '@/theme/theme';
-import { radius, space } from '@/theme/tokens';
+import { elevation, radius, space, type PastelName } from '@/theme/tokens';
 
 import { Icon, type IconName } from './Icon';
 import { PressableScale } from './PressableScale';
@@ -13,7 +13,8 @@ export interface ListRowProps {
   title: string;
   subtitle?: string;
   icon?: IconName;
-  iconColor?: string;
+  /** Pastel tile behind the icon (defaults to a quiet grey tile). */
+  pastel?: PastelName;
   value?: string;
   onPress?: () => void;
   right?: ReactNode;
@@ -22,22 +23,26 @@ export interface ListRowProps {
   accessibilityHint?: string;
 }
 
-export function ListRow({ title, subtitle, icon, iconColor, value, onPress, right, destructive, showChevron, accessibilityHint }: ListRowProps) {
+export function ListRow({ title, subtitle, icon, pastel, value, onPress, right, destructive, showChevron, accessibilityHint }: ListRowProps) {
   const { colors } = useTheme();
-  const tint = destructive ? colors.danger : (iconColor ?? colors.accent);
+  const tile = destructive
+    ? { bg: colors.dangerSoft, ink: colors.danger }
+    : pastel
+      ? colors.pastel[pastel]
+      : { bg: colors.surfaceMuted, ink: colors.text };
   const body = (
     <View style={styles.row}>
       {icon ? (
-        <View style={[styles.iconWrap, { backgroundColor: destructive ? colors.dangerSoft : colors.surfaceMuted }]}>
-          <Icon name={icon} size={18} color={tint} />
+        <View style={[styles.iconWrap, { backgroundColor: tile.bg }]}>
+          <Icon name={icon} size={19} color={tile.ink} />
         </View>
       ) : null}
       <View style={styles.text}>
-        <Text variant="callout" tone={destructive ? 'danger' : 'primary'}>
+        <Text variant="callout" tone={destructive ? 'danger' : 'primary'} style={styles.title}>
           {title}
         </Text>
         {subtitle ? (
-          <Text variant="footnote" tone="tertiary">
+          <Text variant="footnote" tone="secondary">
             {subtitle}
           </Text>
         ) : null}
@@ -68,6 +73,7 @@ export function ToggleRow({
   title,
   subtitle,
   icon,
+  pastel,
   value,
   onValueChange,
   disabled,
@@ -75,6 +81,7 @@ export function ToggleRow({
   title: string;
   subtitle?: string;
   icon?: IconName;
+  pastel?: PastelName;
   value: boolean;
   onValueChange: (value: boolean) => void;
   disabled?: boolean;
@@ -85,6 +92,7 @@ export function ToggleRow({
       title={title}
       subtitle={subtitle}
       icon={icon}
+      pastel={pastel}
       showChevron={false}
       right={
         <Switch
@@ -104,18 +112,23 @@ export function ToggleRow({
   );
 }
 
-/** Groups rows into an inset card with hairline separators. */
+/** Groups rows into a rounded white card with hairline separators. */
 export function ListGroup({ children, title, footer }: { children: ReactNode; title?: string; footer?: string }) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const items = (Array.isArray(children) ? children : [children]).filter(Boolean);
   return (
     <View style={styles.group}>
       {title ? (
-        <Text variant="overline" tone="tertiary" style={styles.groupTitle}>
+        <Text variant="title3" accessibilityRole="header" style={styles.groupTitle}>
           {title}
         </Text>
       ) : null}
-      <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      <View
+        style={[
+          styles.card,
+          { backgroundColor: colors.surface },
+          scheme === 'dark' ? { borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border } : elevation(colors, 1),
+        ]}>
         {items.map((child, i) => (
           <View key={i}>
             {i > 0 ? <View style={[styles.separator, { backgroundColor: colors.border }]} /> : null}
@@ -124,7 +137,7 @@ export function ListGroup({ children, title, footer }: { children: ReactNode; ti
         ))}
       </View>
       {footer ? (
-        <Text variant="footnote" tone="tertiary" style={styles.groupTitle}>
+        <Text variant="footnote" tone="secondary" style={styles.groupTitle}>
           {footer}
         </Text>
       ) : null}
@@ -133,11 +146,12 @@ export function ListGroup({ children, title, footer }: { children: ReactNode; ti
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 54, paddingHorizontal: space.lg, paddingVertical: space.sm },
-  iconWrap: { width: 32, height: 32, borderRadius: radius.sm + 1, alignItems: 'center', justifyContent: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 60, paddingHorizontal: space.lg, paddingVertical: space.sm + 2 },
+  iconWrap: { width: 38, height: 38, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
   text: { flex: 1, gap: 1 },
-  group: { gap: space.sm },
+  title: { fontWeight: '500' },
+  group: { gap: space.sm + 2 },
   groupTitle: { paddingHorizontal: space.xs },
-  card: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
-  separator: { height: StyleSheet.hairlineWidth, marginLeft: space.lg },
+  card: { borderRadius: radius.lg, overflow: 'hidden' },
+  separator: { height: StyleSheet.hairlineWidth, marginLeft: space.lg + 38 + space.md },
 });

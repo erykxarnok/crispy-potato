@@ -1,8 +1,10 @@
 import { StyleSheet, View } from 'react-native';
 
+import { haptics } from '@/services/haptics';
 import { useTheme } from '@/theme/theme';
-import { space } from '@/theme/tokens';
+import { radius, space } from '@/theme/tokens';
 
+import { IconButton } from './IconButton';
 import { PressableScale } from './PressableScale';
 import { Text } from './Text';
 
@@ -14,23 +16,29 @@ export interface ModalHeaderProps {
   confirmDisabled?: boolean;
 }
 
-/** Cancel · Title · Save bar used by editor sheets. */
+/** Close · Title · Save bar used by editor sheets. */
 export function ModalHeader({ title, onCancel, onConfirm, confirmLabel = 'Save', confirmDisabled }: ModalHeaderProps) {
   const { colors } = useTheme();
   return (
-    <View style={[styles.bar, { borderBottomColor: colors.border }]}>
-      <PressableScale onPress={onCancel} hitSlop={12} accessibilityLabel="Cancel" style={styles.side}>
-        <Text variant="callout" tone="secondary">
-          Cancel
-        </Text>
-      </PressableScale>
-      <Text variant="calloutStrong" accessibilityRole="header" numberOfLines={1} style={styles.title} align="center">
+    <View style={styles.bar}>
+      <View style={styles.side}>
+        <IconButton icon="close" variant="soft" size={42} accessibilityLabel="Cancel" onPress={onCancel} />
+      </View>
+      <Text variant="bodyStrong" accessibilityRole="header" numberOfLines={1} style={styles.title} align="center">
         {title}
       </Text>
       <View style={[styles.side, styles.right]}>
         {onConfirm ? (
-          <PressableScale onPress={onConfirm} disabled={confirmDisabled} hitSlop={12} accessibilityLabel={confirmLabel}>
-            <Text variant="calloutStrong" color={colors.accent}>
+          <PressableScale
+            onPress={() => {
+              haptics.selection();
+              onConfirm();
+            }}
+            disabled={confirmDisabled}
+            hitSlop={10}
+            accessibilityLabel={confirmLabel}
+            style={[styles.confirm, { backgroundColor: colors.accent }]}>
+            <Text variant="subhead" color={colors.onAccent}>
               {confirmLabel}
             </Text>
           </PressableScale>
@@ -44,11 +52,11 @@ const styles = StyleSheet.create({
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 54,
+    height: 66,
     paddingHorizontal: space.lg,
-    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  side: { width: 76 },
+  side: { width: 84 },
   right: { alignItems: 'flex-end' },
   title: { flex: 1 },
+  confirm: { height: 40, paddingHorizontal: space.lg + 2, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
 });

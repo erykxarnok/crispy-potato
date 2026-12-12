@@ -4,11 +4,11 @@ import type { Category } from '@/domain/categories';
 import type { Task } from '@/domain/tasks';
 import type { DayKey } from '@/lib/dates';
 import { useTheme } from '@/theme/theme';
-import { radius } from '@/theme/tokens';
+import { elevation, radius, space } from '@/theme/tokens';
 
 import { TaskRow, type TaskRowProps } from './TaskRow';
 
-export interface TaskListProps extends Pick<TaskRowProps, 'onToggle' | 'onPress' | 'onLongPress' | 'showQuadrant' | 'dense'> {
+export interface TaskListProps extends Pick<TaskRowProps, 'onToggle' | 'onPress' | 'onLongPress' | 'showQuadrant' | 'dense' | 'onFocus'> {
   tasks: readonly Task[];
   categories: ReadonlyMap<string, Category>;
   today: DayKey;
@@ -16,14 +16,19 @@ export interface TaskListProps extends Pick<TaskRowProps, 'onToggle' | 'onPress'
   notes?: ReadonlyMap<string, string>;
 }
 
-/** Tasks grouped in an inset card with hairline separators. */
+/** Each task on its own rounded white card. */
 export function TaskList({ tasks, categories, today, ranked, notes, ...rowProps }: TaskListProps) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   return (
-    <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+    <View style={styles.list}>
       {tasks.map((task, i) => (
-        <View key={task.id}>
-          {i > 0 ? <View style={[styles.sep, { backgroundColor: colors.border }]} /> : null}
+        <View
+          key={task.id}
+          style={[
+            styles.card,
+            { backgroundColor: colors.surface },
+            scheme === 'dark' ? { borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border } : elevation(colors, 1),
+          ]}>
           <TaskRow
             task={task}
             category={task.categoryId ? categories.get(task.categoryId) : null}
@@ -39,6 +44,6 @@ export function TaskList({ tasks, categories, today, ranked, notes, ...rowProps 
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
-  sep: { height: StyleSheet.hairlineWidth, marginLeft: 52 },
+  list: { gap: space.sm + 2 },
+  card: { borderRadius: radius.lg - 2 },
 });

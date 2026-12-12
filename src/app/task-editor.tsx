@@ -9,6 +9,7 @@ import { DurationPicker } from '@/components/pickers/DurationPicker';
 import { QuadrantPicker } from '@/components/pickers/QuadrantPicker';
 import { TimePickerSheet } from '@/components/pickers/TimePickerSheet';
 import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
 import { FormSection } from '@/components/ui/FormSection';
 import { ModalHeader } from '@/components/ui/ModalHeader';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
@@ -188,7 +189,7 @@ function TaskForm({ db, task, initial }: { db: ReturnType<typeof useDatabase>; t
           contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xxxl }]}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag">
-          <View style={styles.titleBlock}>
+          <Card style={styles.titleCard}>
             <TextField
               variant="bare"
               value={form.title}
@@ -203,6 +204,7 @@ function TaskForm({ db, task, initial }: { db: ReturnType<typeof useDatabase>; t
               accessibilityLabel="Task title"
               style={styles.titleInput}
             />
+            <View style={[styles.rule, { backgroundColor: colors.border }]} />
             <TextField
               variant="bare"
               value={form.description}
@@ -214,7 +216,7 @@ function TaskForm({ db, task, initial }: { db: ReturnType<typeof useDatabase>; t
               accessibilityLabel="Notes"
               style={styles.notesInput}
             />
-          </View>
+          </Card>
 
           <FormSection label="Priority matrix">
             <QuadrantPicker value={form.quadrant} onChange={(q) => set('quadrant', q)} />
@@ -282,7 +284,7 @@ function TaskForm({ db, task, initial }: { db: ReturnType<typeof useDatabase>; t
                 <Button
                   label="Focus"
                   icon="play"
-                  variant="secondary"
+                  variant="primary"
                   style={styles.flex}
                   disabled={task.completedAt !== null}
                   onPress={() => {
@@ -293,7 +295,7 @@ function TaskForm({ db, task, initial }: { db: ReturnType<typeof useDatabase>; t
                 <Button
                   label="Schedule"
                   icon="planner"
-                  variant="secondary"
+                  variant="soft"
                   style={styles.flex}
                   onPress={() => router.replace({ pathname: '/block-editor', params: { taskId: task.id, date: today } })}
                 />
@@ -301,7 +303,7 @@ function TaskForm({ db, task, initial }: { db: ReturnType<typeof useDatabase>; t
               <Button
                 label={task.completedAt ? 'Mark as not done' : 'Mark as done'}
                 icon="check"
-                variant="secondary"
+                variant="outline"
                 onPress={async () => {
                   await toggleTask(db, task);
                   router.back();
@@ -338,8 +340,9 @@ function TaskForm({ db, task, initial }: { db: ReturnType<typeof useDatabase>; t
 const styles = StyleSheet.create({
   root: { flex: 1 },
   content: { padding: space.xl, gap: space.xxl },
-  titleBlock: { gap: space.xs },
+  titleCard: { gap: space.sm, paddingVertical: space.md },
   titleInput: { fontSize: 22, lineHeight: 28, fontWeight: '600', letterSpacing: -0.3, paddingVertical: space.xs },
+  rule: { height: StyleSheet.hairlineWidth },
   notesInput: { minHeight: 44, paddingVertical: space.xs },
   dueRow: { flexDirection: 'row', gap: space.sm },
   flex: { flex: 1 },

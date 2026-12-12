@@ -4,7 +4,7 @@ import { StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { QuadrantCard } from '@/components/matrix/QuadrantCard';
 import { TaskActionSheet } from '@/components/matrix/TaskActionSheet';
-import { TriageTray } from '@/components/matrix/TriageTray';
+import { SortQuiz } from '@/components/matrix/SortQuiz';
 import { TaskList } from '@/components/tasks/TaskList';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -22,7 +22,8 @@ import { moveTask, toggleTask } from '@/state/actions';
 import { useToday } from '@/state/clock';
 import { useDatabase } from '@/state/database';
 import { useCategories, useTasks } from '@/state/queries';
-import { space } from '@/theme/tokens';
+import { useTheme } from '@/theme/theme';
+import { radius, space } from '@/theme/tokens';
 
 export default function MatrixScreen() {
   const db = useDatabase();
@@ -79,7 +80,7 @@ export default function MatrixScreen() {
       <ScreenHeader
         title="Matrix"
         subtitle={subtitle}
-        right={<IconButton icon="plus" variant="accent" accessibilityLabel="New task" onPress={() => router.push('/task-editor')} />}
+        right={<IconButton icon="plus" variant="pink" size={46} accessibilityLabel="New task" onPress={() => router.push('/task-editor')} />}
       />
 
       {tasksQuery.error ? (
@@ -89,12 +90,12 @@ export default function MatrixScreen() {
       ) : (
         <>
           {groups.unsorted.length > 0 ? (
-            <TriageTray tasks={groups.unsorted} onSort={onMove} onTaskPress={setActionTask} />
+            <SortQuiz tasks={groups.unsorted} onSort={onMove} onTaskPress={setActionTask} />
           ) : null}
 
           {groups.total === 0 ? (
             <EmptyState
-              icon="matrix"
+              doodle="lotus"
               title="Your matrix is empty"
               message="Add tasks to a quadrant to separate what is urgent from what is important."
               actionLabel="Add a task"
@@ -108,21 +109,17 @@ export default function MatrixScreen() {
             ) : (
               <>
                 <View style={styles.axisRow}>
-                  <Text variant="overline" tone="tertiary" style={styles.axis} align="center">
-                    Urgent
-                  </Text>
-                  <Text variant="overline" tone="tertiary" style={styles.axis} align="center">
-                    Not urgent
-                  </Text>
+                  <Axis label="Urgent" />
+                  <Axis label="Not urgent" />
                 </View>
-                <Text variant="overline" tone="tertiary">
+                <Text variant="caption" tone="secondary" style={styles.rowLabel}>
                   Important
                 </Text>
                 <View style={styles.row}>
                   {card('do')}
                   {card('schedule')}
                 </View>
-                <Text variant="overline" tone="tertiary" style={styles.rowLabel}>
+                <Text variant="caption" tone="secondary" style={styles.rowLabel}>
                   Not important
                 </Text>
                 <View style={styles.row}>
@@ -171,7 +168,7 @@ export default function MatrixScreen() {
           <Button
             label={`Add to ${QUADRANT_INFO[openQuadrant].label}`}
             icon="plus"
-            variant="secondary"
+            variant="soft"
             onPress={() => {
               const q = openQuadrant;
               setOpenQuadrant(null);
@@ -184,11 +181,22 @@ export default function MatrixScreen() {
   );
 }
 
+function Axis({ label }: { label: string }) {
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.axis, { borderColor: colors.borderStrong }]}>
+      <Text variant="caption" tone="secondary">
+        {label}
+      </Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   matrix: { gap: space.sm },
-  axisRow: { flexDirection: 'row', gap: space.sm },
-  axis: { flex: 1 },
-  row: { flexDirection: 'row', gap: space.sm },
+  axisRow: { flexDirection: 'row', gap: space.sm + 2 },
+  axis: { flex: 1, height: 30, borderRadius: radius.pill, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  row: { flexDirection: 'row', gap: space.sm + 2 },
   cell: { flex: 1 },
-  rowLabel: { marginTop: space.sm },
+  rowLabel: { marginTop: space.xs, paddingLeft: space.xs },
 });

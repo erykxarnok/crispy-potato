@@ -12,12 +12,13 @@ export interface ScreenHeaderProps {
   right?: ReactNode;
 }
 
+/** Large page title with optional round actions on the right. */
 export function ScreenHeader({ title, eyebrow, subtitle, right }: ScreenHeaderProps) {
   return (
     <View style={styles.row}>
       <View style={styles.text}>
         {eyebrow ? (
-          <Text variant="overline" tone="accent">
+          <Text variant="callout" tone="secondary">
             {eyebrow}
           </Text>
         ) : null}
@@ -36,7 +37,7 @@ export function ScreenHeader({ title, eyebrow, subtitle, right }: ScreenHeaderPr
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'flex-end', gap: space.md, paddingTop: space.md },
-  text: { flex: 1, gap: space.xs },
-  right: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingBottom: space.xs },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingTop: space.lg },
+  text: { flex: 1, gap: space.xxs },
+  right: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
 });

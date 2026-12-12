@@ -16,8 +16,10 @@ const MIN_BLOCK_HEIGHT = 26;
 export interface TimelineBlock {
   block: TimeBlock;
   title: string;
-  color: string;
+  /** Pastel fill of the block. */
   soft: string;
+  /** Accent for the small marker dot (quadrant ink or category colour). */
+  color: string;
   done: boolean;
 }
 
@@ -90,14 +92,17 @@ export function Timeline({ items, layout, overlapping, startMinute, endMinute, n
                   styles.blockInner,
                   {
                     backgroundColor: soft,
-                    borderLeftColor: color,
                     borderColor: conflict ? colors.warning : 'transparent',
                     opacity: done ? 0.55 : 1,
                   },
                   compact && styles.blockCompact,
                 ]}>
                 <View style={styles.blockTitleRow}>
-                  {conflict ? <Icon name="alert" size={13} color={colors.warning} strokeWidth={2} /> : null}
+                  {conflict ? (
+                    <Icon name="alert" size={13} color={colors.warning} strokeWidth={2} />
+                  ) : (
+                    <View style={[styles.marker, { backgroundColor: color }]} />
+                  )}
                   <Text
                     variant={compact ? 'caption' : 'subhead'}
                     numberOfLines={compact ? 1 : 2}
@@ -143,20 +148,20 @@ const styles = StyleSheet.create({
   block: { position: 'absolute', paddingHorizontal: 2 },
   blockInner: {
     flex: 1,
-    borderRadius: radius.sm,
-    borderLeftWidth: 3,
-    borderWidth: 1,
-    paddingHorizontal: space.sm,
-    paddingVertical: 5,
+    borderRadius: radius.sm + 2,
+    borderWidth: 1.5,
+    paddingHorizontal: space.sm + 2,
+    paddingVertical: 6,
     gap: 1,
     overflow: 'hidden',
   },
   blockCompact: { paddingVertical: 3, justifyContent: 'center' },
-  blockTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  blockTitle: { flex: 1, fontWeight: '600' },
+  blockTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  marker: { width: 7, height: 7, borderRadius: 4 },
+  blockTitle: { flex: 1, fontWeight: '500' },
   done: { textDecorationLine: 'line-through' },
   now: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', alignItems: 'center', height: 10 },
   nowPill: { width: GUTTER - 4, borderRadius: radius.pill, alignItems: 'center', paddingVertical: 1 },
-  nowText: { fontSize: 10, lineHeight: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  nowText: { fontSize: 10, lineHeight: 13, fontWeight: '600', fontVariant: ['tabular-nums'] },
   nowLine: { flex: 1, height: 2 },
 });

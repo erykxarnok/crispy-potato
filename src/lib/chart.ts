@@ -28,3 +28,9 @@ export function compactNumber(value: number): string {
   const k = value / 1000;
   return `${k >= 10 ? Math.round(k) : Math.round(k * 10) / 10}K`;
 }
+
+/** Arithmetic mean (0 for an empty list), used for chart reference lines. */
+export function average(values: readonly number[]): number {
+  if (values.length === 0) return 0;
+  return values.reduce((sum, v) => sum + v, 0) / values.length;
+}

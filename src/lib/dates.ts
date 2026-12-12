@@ -189,6 +189,16 @@ export function formatMonthYear(key: DayKey, short = false): string {
   return `${(short ? MONTHS : MONTHS_LONG)[d.getMonth()]} ${d.getFullYear()}`;
 }
 
+/** "December". */
+export function formatMonthName(key: DayKey): string {
+  return MONTHS_LONG[fromDayKey(key).getMonth()];
+}
+
+/** The first day of the month that contains the given day. */
+export function startOfMonth(key: DayKey): DayKey {
+  return `${key.slice(0, 8)}01`;
+}
+
 export function weekdayShort(key: DayKey): string {
   return WEEKDAYS[weekday(key)];
 }

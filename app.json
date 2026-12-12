@@ -7,7 +7,7 @@
     "icon": "./assets/images/icon.png",
     "scheme": "dofirst",
     "userInterfaceStyle": "automatic",
-    "backgroundColor": "#F7F6F3",
+    "backgroundColor": "#E8EFEE",
     "ios": {
       "bundleIdentifier": "app.dofirst.mobile",
       "supportsTablet": true,
@@ -18,7 +18,7 @@
     "android": {
       "package": "app.dofirst.mobile",
       "adaptiveIcon": {
-        "backgroundColor": "#CF4A22",
+        "backgroundColor": "#0C4F62",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
@@ -37,17 +37,17 @@
         "expo-notifications",
         {
           "icon": "./assets/images/notification-icon.png",
-          "color": "#CF4A22"
+          "color": "#0C4F62"
         }
       ],
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#F7F6F3",
+          "backgroundColor": "#E8EFEE",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 120,
           "dark": {
-            "backgroundColor": "#0D0D0F",
+            "backgroundColor": "#0B171B",
             "image": "./assets/images/splash-icon-dark.png"
           }
         }

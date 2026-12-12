@@ -2,10 +2,11 @@ import { StyleSheet, View } from 'react-native';
 
 import { formatDuration } from '@/lib/dates';
 import { useTheme } from '@/theme/theme';
-import { space } from '@/theme/tokens';
+import { radius, space } from '@/theme/tokens';
 
 import { Card } from '../ui/Card';
-import { ProgressRing } from '../ui/ProgressRing';
+import { Icon } from '../ui/Icon';
+import { ProgressBar } from '../ui/ProgressBar';
 import { Text } from '../ui/Text';
 
 export interface ProgressCardProps {
@@ -15,42 +16,71 @@ export interface ProgressCardProps {
   pomodoros: number;
 }
 
+/** Up to this many tasks get one capsule each; beyond that a single bar reads better. */
+const MAX_CAPSULES = 12;
+
 export function ProgressCard({ done, open, focusMinutes, pomodoros }: ProgressCardProps) {
   const { colors } = useTheme();
   const total = done + open;
-  const ratio = total === 0 ? 0 : done / total;
-  const pct = Math.round(ratio * 100);
-  const headline =
-    total === 0 ? 'Nothing due today' : open === 0 ? 'All done for today' : `${open} left for today`;
+  const headline = total === 0 ? 'Nothing due today' : open === 0 ? 'All done for today' : `${open} left for today`;
+  const label = `Daily progress, ${done} of ${total} tasks done`;
 
   return (
     <Card style={styles.card}>
-      <ProgressRing
-        progress={ratio}
-        size={76}
-        stroke={7}
-        color={open === 0 && total > 0 ? colors.success : colors.accent}
-        accessibilityLabel={`Daily progress, ${done} of ${total} tasks done`}>
-        <Text variant="calloutStrong" style={styles.pct}>
-          {total === 0 ? '–' : `${pct}%`}
+      <View style={styles.header}>
+        <View style={[styles.badge, { backgroundColor: colors.pastel.mint.bg }]}>
+          <Icon name="check" size={17} color={colors.pastel.mint.ink} strokeWidth={2.2} />
+        </View>
+        <Text variant="calloutStrong" style={styles.flex}>
+          Today’s progress
         </Text>
-      </ProgressRing>
-      <View style={styles.text}>
-        <Text variant="overline" tone="tertiary">
-          Daily progress
-        </Text>
-        <Text variant="title3">{headline}</Text>
-        <Text variant="footnote" tone="secondary">
-          {done} of {total} done · {formatDuration(focusMinutes)} focused · {pomodoros}{' '}
-          {pomodoros === 1 ? 'session' : 'sessions'}
-        </Text>
+        {total > 0 ? (
+          <View style={[styles.pill, { backgroundColor: colors.surfaceMuted }]}>
+            <Text variant="caption" tone="secondary" style={styles.tabular}>
+              {done} of {total}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+      <Text variant="title2">{headline}</Text>
+      {total > 0 && total <= MAX_CAPSULES ? (
+        <View style={styles.capsules} accessible accessibilityRole="progressbar" accessibilityLabel={label} accessibilityValue={{ min: 0, max: total, now: done }}>
+          {Array.from({ length: total }, (_, i) => (
+            <View key={i} style={[styles.capsule, { backgroundColor: i < done ? colors.accent : colors.surfaceMuted }]} />
+          ))}
+        </View>
+      ) : total > MAX_CAPSULES ? (
+        <ProgressBar progress={done / total} height={12} label={label} />
+      ) : null}
+      <View style={styles.stats}>
+        <Stat icon="clock" text={`${formatDuration(focusMinutes)} focused`} />
+        <Stat icon="focus" text={`${pomodoros} ${pomodoros === 1 ? 'session' : 'sessions'}`} />
       </View>
     </Card>
   );
 }
 
+function Stat({ icon, text }: { icon: 'clock' | 'focus'; text: string }) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.stat}>
+      <Icon name={icon} size={15} color={colors.textSecondary} />
+      <Text variant="footnote" tone="secondary">
+        {text}
+      </Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  card: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
-  text: { flex: 1, gap: 3 },
-  pct: { fontVariant: ['tabular-nums'] },
+  card: { gap: space.md },
+  header: { flexDirection: 'row', alignItems: 'center', gap: space.sm + 2 },
+  badge: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  flex: { flex: 1 },
+  pill: { borderRadius: radius.pill, paddingHorizontal: space.md, paddingVertical: 5 },
+  tabular: { fontVariant: ['tabular-nums'] },
+  capsules: { flexDirection: 'row', gap: 5, height: 34 },
+  capsule: { flex: 1, borderRadius: radius.pill },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: space.lg },
+  stat: { flexDirection: 'row', alignItems: 'center', gap: space.xs + 2 },
 });

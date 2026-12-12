@@ -3,18 +3,20 @@ import { StyleSheet, TextInput, View } from 'react-native';
 
 import { haptics } from '@/services/haptics';
 import { useTheme } from '@/theme/theme';
-import { radius, space, typography } from '@/theme/tokens';
+import { elevation, radius, space, typography } from '@/theme/tokens';
 
-import { IconButton } from '../ui/IconButton';
+import { Icon } from '../ui/Icon';
+import { PressableScale } from '../ui/PressableScale';
+import { inputStyle } from '../ui/TextField';
 
 export interface QuickAddProps {
   placeholder: string;
   onSubmit: (title: string) => Promise<void>;
 }
 
-/** One-line capture: type, press return, keep typing. */
+/** One-line capture pill: type, press return, keep typing. */
 export function QuickAdd({ placeholder, onSubmit }: QuickAddProps) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
   const trimmed = value.trim();
@@ -32,7 +34,12 @@ export function QuickAdd({ placeholder, onSubmit }: QuickAddProps) {
   };
 
   return (
-    <View style={[styles.wrap, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+    <View
+      style={[
+        styles.wrap,
+        { backgroundColor: colors.surface },
+        scheme === 'dark' ? { borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border } : elevation(colors, 1),
+      ]}>
       <TextInput
         value={value}
         onChangeText={setValue}
@@ -45,18 +52,17 @@ export function QuickAdd({ placeholder, onSubmit }: QuickAddProps) {
         onSubmitEditing={submit}
         maxLength={200}
         accessibilityLabel={placeholder}
-        style={[typography.callout, styles.input, { color: colors.text }]}
+        style={inputStyle(typography.callout, styles.input, { color: colors.text })}
       />
-      <IconButton
-        icon="plus"
-        variant={trimmed ? 'accent' : 'filled'}
-        size={34}
-        iconSize={18}
-        color={trimmed ? undefined : colors.textTertiary}
-        disabled={!trimmed || busy}
+      <PressableScale
         onPress={submit}
+        disabled={!trimmed || busy}
+        activeScale={0.9}
+        hitSlop={6}
         accessibilityLabel="Add task"
-      />
+        style={[styles.send, { backgroundColor: trimmed ? colors.accent : colors.surfaceMuted }]}>
+        <Icon name="plus" size={18} color={trimmed ? colors.onAccent : colors.textTertiary} strokeWidth={2.2} />
+      </PressableScale>
     </View>
   );
 }
@@ -66,11 +72,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingLeft: space.lg,
-    paddingRight: space.sm,
+    borderRadius: radius.pill,
+    paddingLeft: space.lg + 2,
+    paddingRight: space.xs + 2,
     minHeight: 52,
   },
   input: { flex: 1, paddingVertical: space.sm },
+  send: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
 });

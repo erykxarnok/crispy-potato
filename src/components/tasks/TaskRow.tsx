@@ -9,6 +9,7 @@ import { radius, space } from '@/theme/tokens';
 
 import { Checkbox } from '../ui/Checkbox';
 import { Icon } from '../ui/Icon';
+import { IconButton } from '../ui/IconButton';
 import { PressableScale } from '../ui/PressableScale';
 import { Text } from '../ui/Text';
 import { QuadrantBadge } from './QuadrantBadge';
@@ -26,9 +27,13 @@ export interface TaskRowProps {
   /** Extra line under the title (e.g. a time block). */
   note?: string;
   dense?: boolean;
+  /** Shows a round play button that starts a focus session on the task. */
+  onFocus?: (task: Task) => void;
 }
 
-export function TaskRow({ task, category, today, onToggle, onPress, onLongPress, showQuadrant = true, rank, note, dense }: TaskRowProps) {
+const RANK_PASTELS = ['pink', 'lavender', 'sky'] as const;
+
+export function TaskRow({ task, category, today, onToggle, onPress, onLongPress, showQuadrant = true, rank, note, dense, onFocus }: TaskRowProps) {
   const { colors } = useTheme();
   const done = task.completedAt !== null;
   const overdue = isOverdue(task, today);
@@ -36,6 +41,9 @@ export function TaskRow({ task, category, today, onToggle, onPress, onLongPress,
   const priorityColor = task.priority === 3 ? colors.danger : task.priority === 2 ? colors.warning : colors.textTertiary;
 
   const meta: { key: string; node: ReactNode }[] = [];
+  if (showQuadrant && task.quadrant) {
+    meta.push({ key: 'quadrant', node: <QuadrantBadge quadrant={task.quadrant} /> });
+  }
   if (task.dueDate) {
     const label = `${overdue ? 'Overdue · ' : ''}${formatRelativeDay(task.dueDate, today)}${time !== null ? ` · ${formatClock(time)}` : ''}`;
     meta.push({
@@ -102,24 +110,28 @@ export function TaskRow({ task, category, today, onToggle, onPress, onLongPress,
       accessibilityLabel={a11y}
       accessibilityHint={onPress ? 'Opens the task' : undefined}
       style={[styles.row, dense && styles.dense]}>
-      {rank !== undefined ? (
-        <View style={[styles.rank, { backgroundColor: rank === 1 ? colors.accent : colors.surfaceMuted }]}>
-          <Text variant="caption" color={rank === 1 ? colors.onAccent : colors.textSecondary} style={styles.rankText}>
-            {rank}
-          </Text>
-        </View>
-      ) : null}
       <View style={styles.check}>
         <Checkbox checked={done} onChange={() => onToggle(task)} label={`Mark ${task.title} as ${done ? 'not done' : 'done'}`} />
       </View>
       <View style={styles.body}>
-        <Text
-          variant="callout"
-          tone={done ? 'tertiary' : 'primary'}
-          numberOfLines={2}
-          style={done ? styles.doneTitle : undefined}>
-          {task.title}
-        </Text>
+        <View style={styles.titleRow}>
+          {rank !== undefined ? (
+            <View
+              style={[styles.rank, { backgroundColor: colors.pastel[RANK_PASTELS[(rank - 1) % RANK_PASTELS.length]].bg }]}
+              accessibilityLabel={`Priority ${rank}`}>
+              <Text variant="caption" color={colors.pastel[RANK_PASTELS[(rank - 1) % RANK_PASTELS.length]].ink} style={styles.rankText}>
+                {rank}
+              </Text>
+            </View>
+          ) : null}
+          <Text
+            variant="callout"
+            tone={done ? 'tertiary' : 'primary'}
+            numberOfLines={2}
+            style={[styles.title, done && styles.doneTitle]}>
+            {task.title}
+          </Text>
+        </View>
         {note ? (
           <Text variant="caption" tone="accent">
             {note}
@@ -127,20 +139,31 @@ export function TaskRow({ task, category, today, onToggle, onPress, onLongPress,
         ) : null}
         {meta.length > 0 && !done ? <View style={styles.meta}>{meta.map((m) => <View key={m.key}>{m.node}</View>)}</View> : null}
       </View>
-      {showQuadrant && task.quadrant && !done ? <QuadrantBadge quadrant={task.quadrant} /> : null}
+      {onFocus && !done ? (
+        <IconButton
+          icon="playLine"
+          variant="outline"
+          size={36}
+          iconSize={16}
+          accessibilityLabel={`Focus on ${task.title}`}
+          onPress={() => onFocus(task)}
+        />
+      ) : null}
     </PressableScale>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, paddingVertical: space.md, paddingHorizontal: space.lg },
-  dense: { paddingVertical: space.sm + 2 },
-  check: { paddingTop: 0 },
-  body: { flex: 1, gap: space.xs },
-  doneTitle: { textDecorationLine: 'line-through' },
-  meta: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.md, rowGap: space.xxs },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md + 2, paddingHorizontal: space.lg },
+  dense: { paddingVertical: space.sm + 4 },
+  check: { alignSelf: 'flex-start' },
+  body: { flex: 1, gap: space.xs + 1 },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
+  title: { flex: 1, fontWeight: '500' },
+  doneTitle: { textDecorationLine: 'line-through', fontWeight: '400' },
+  meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.md, rowGap: space.xs },
   metaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   dot: { width: 7, height: 7, borderRadius: 4 },
-  rank: { width: 22, height: 22, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
-  rankText: { fontWeight: '700' },
+  rank: { width: 22, height: 22, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', marginTop: -1 },
+  rankText: { fontWeight: '600' },
 });

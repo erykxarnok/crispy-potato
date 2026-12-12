@@ -1,6 +1,7 @@
 import { useState, type ComponentRef, type Ref } from 'react';
 import { Platform, StyleSheet, TextInput, View, type TextInputProps, type TextStyle } from 'react-native';
 
+import { applyFont } from '@/theme/fonts';
 import { useTheme } from '@/theme/theme';
 import { radius, space, typography } from '@/theme/tokens';
 
@@ -14,7 +15,12 @@ export interface TextFieldProps extends TextInputProps {
 }
 
 // Browsers draw an `outline-style: auto` ring that ignores outline width; RN's types omit 'none'.
-const WEB_NO_OUTLINE = { outlineStyle: 'none' } as unknown as TextStyle;
+export const WEB_NO_OUTLINE = { outlineStyle: 'none' } as unknown as TextStyle;
+
+/** Resolves a text-input style (typography + overrides) onto the app font. */
+export function inputStyle(...styles: (TextStyle | false | null | undefined)[]): TextStyle {
+  return applyFont(StyleSheet.flatten([...styles, Platform.OS === 'web' && WEB_NO_OUTLINE]));
+}
 
 export function TextField({ label, error, variant = 'boxed', style, multiline, ref, onFocus, onBlur, ...rest }: TextFieldProps) {
   const { colors } = useTheme();
@@ -41,18 +47,17 @@ export function TextField({ label, error, variant = 'boxed', style, multiline, r
           setFocused(false);
           onBlur?.(e);
         }}
-        style={[
+        style={inputStyle(
           multiline ? typography.callout : typography.body,
           { color: colors.text },
-          variant === 'boxed' && [
-            styles.boxed,
-            { backgroundColor: colors.surfaceMuted, borderColor: error ? colors.danger : focused ? colors.accent : 'transparent' },
-          ],
-          // The focused border (boxed) or the caret (bare) shows focus; drop the browser outline.
-          Platform.OS === 'web' && WEB_NO_OUTLINE,
+          variant === 'boxed' && {
+            ...styles.boxed,
+            backgroundColor: colors.surfaceMuted,
+            borderColor: error ? colors.danger : focused ? colors.accent : 'transparent',
+          },
           multiline && styles.multiline,
-          style,
-        ]}
+          StyleSheet.flatten(style),
+        )}
         {...rest}
       />
       {error ? (
@@ -67,11 +72,11 @@ export function TextField({ label, error, variant = 'boxed', style, multiline, r
 const styles = StyleSheet.create({
   wrap: { gap: space.xs + 2 },
   boxed: {
-    minHeight: 46,
+    minHeight: 50,
     borderRadius: radius.md,
-    paddingHorizontal: space.md + 2,
-    paddingVertical: space.md - 1,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
     borderWidth: 1,
   },
-  multiline: { minHeight: 92, textAlignVertical: 'top' },
+  multiline: { minHeight: 96, textAlignVertical: 'top' },
 });

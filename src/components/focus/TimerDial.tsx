@@ -16,6 +16,8 @@ export interface TimerDialProps {
   /** 0..1 elapsed. */
   progress: number;
   color: string;
+  /** Ring track colour (defaults to the muted surface). */
+  trackColor?: string;
   /** Secondary line under the countdown ("Ends at 10:45", "Paused"). */
   caption: string;
 }
@@ -27,30 +29,30 @@ function spokenDuration(seconds: number): string {
   return parts.filter(Boolean).join(' ');
 }
 
-export function TimerDial({ size, phase, status, seconds, progress, color, caption }: TimerDialProps) {
+export function TimerDial({ size, phase, status, seconds, progress, color, trackColor, caption }: TimerDialProps) {
   const { colors } = useTheme();
   // The countdown text scales with the dial so it fits on small phones.
-  const scale = Math.min(1, size / 290);
+  const scale = Math.min(1, size / 270);
   return (
     <ProgressRing
       size={size}
-      stroke={Math.max(6, Math.round(size / 36))}
+      stroke={Math.max(8, Math.round(size / 26))}
       progress={progress}
       color={color}
-      trackColor={colors.surfaceMuted}
+      trackColor={trackColor ?? colors.surfaceMuted}
       accessibilityLabel={`${PHASE_LABELS[phase]}, ${spokenDuration(seconds)} ${status === 'idle' ? 'session' : 'remaining'}${status === 'paused' ? ', paused' : ''}`}>
       <View style={styles.center} importantForAccessibility="no-hide-descendants">
-        <Text variant="overline" color={color}>
+        <Text variant="subhead" tone="secondary">
           {PHASE_LABELS[phase]}
         </Text>
         <Text
           variant="timer"
-          style={{ fontSize: 76 * scale, lineHeight: 84 * scale }}
+          style={{ fontSize: 66 * scale, lineHeight: 74 * scale }}
           numberOfLines={1}
           adjustsFontSizeToFit>
           {formatCountdown(seconds)}
         </Text>
-        <Text variant="subhead" tone={status === 'paused' ? 'warning' : 'tertiary'}>
+        <Text variant="footnote" tone={status === 'paused' ? 'warning' : 'secondary'}>
           {caption}
         </Text>
       </View>

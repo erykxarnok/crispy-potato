@@ -3,8 +3,9 @@ import { StyleSheet, View } from 'react-native';
 import type { DayStats, DueCompletion } from '@/domain/analytics';
 import { formatDuration, formatShortDate, type DayKey } from '@/lib/dates';
 import { useTheme } from '@/theme/theme';
-import { radius, space } from '@/theme/tokens';
+import { space } from '@/theme/tokens';
 
+import { Card } from '../ui/Card';
 import { Text } from '../ui/Text';
 
 /** The table view behind the charts: every number, newest day first. */
@@ -13,7 +14,7 @@ export function DailyTable({ stats, completion, today }: { stats: readonly DaySt
   const rates = new Map(completion.map((c) => [c.day, c]));
   const rows = [...stats].reverse();
   return (
-    <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]} accessibilityRole="list">
+    <Card padded={false} style={styles.card}>
       <View style={[styles.row, styles.head, { borderBottomColor: colors.border }]} importantForAccessibility="no-hide-descendants">
         <Text variant="caption" tone="tertiary" style={styles.day}>
           Day
@@ -53,12 +54,12 @@ export function DailyTable({ stats, completion, today }: { stats: readonly DaySt
           </View>
         );
       })}
-    </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  card: { paddingVertical: space.xs },
   row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.lg, paddingVertical: space.sm + 2, gap: space.sm },
   head: { borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: space.sm },
   day: { flex: 1.6 },

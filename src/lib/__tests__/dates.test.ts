@@ -6,6 +6,7 @@ import {
   endOfDayMs,
   formatClock,
   formatDuration,
+  formatMonthName,
   formatMonthYear,
   formatRelativeDay,
   greetingFor,
@@ -14,6 +15,7 @@ import {
   monthGrid,
   parseTime,
   startOfDayMs,
+  startOfMonth,
   startOfWeek,
   toDayKey,
 } from '../dates';
@@ -77,5 +79,14 @@ describe('formatMonthYear', () => {
   it('formats long and short month names', () => {
     expect(formatMonthYear('2026-12-12')).toBe('December 2026');
     expect(formatMonthYear('2026-12-12', true)).toBe('Dec 2026');
+  });
+});
+
+describe('month helpers', () => {
+  it('names the month and finds its first day', () => {
+    expect(formatMonthName('2026-12-12')).toBe('December');
+    expect(formatMonthName('2027-01-31')).toBe('January');
+    expect(startOfMonth('2026-12-12')).toBe('2026-12-01');
+    expect(startOfMonth('2027-02-01')).toBe('2027-02-01');
   });
 });

@@ -6,8 +6,8 @@ const path = require('path');
 const { chromium } = require('playwright');
 
 const OUT = path.join(__dirname, '..', 'assets', 'images');
-const EMBER = '#CF4A22';
-const EMBER_DARK = '#FF6B3D';
+const TEAL = '#0C4F62';
+const TEAL_DARK = '#6CC4D6';
 
 /** The doFirst mark: a focus ring whose gap lets the check break out at top-right. */
 function mark({ size, color, scale = 1 }) {
@@ -31,7 +31,7 @@ function mark({ size, color, scale = 1 }) {
 function svg(size, body, background) {
   const bg = background
     ? `<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
-         <stop offset="0" stop-color="#DB5529"/><stop offset="1" stop-color="#C2421C"/></linearGradient></defs>
+         <stop offset="0" stop-color="#13657C"/><stop offset="1" stop-color="#0A4252"/></linearGradient></defs>
        <rect width="${size}" height="${size}" fill="url(#g)"/>`
     : '';
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${bg}${body}</svg>`;
@@ -42,8 +42,8 @@ const assets = [
   { file: 'favicon.png', size: 64, svg: svg(64, mark({ size: 64, color: '#FFFFFF', scale: 1.15 }), true) },
   { file: 'android-icon-foreground.png', size: 1024, svg: svg(1024, mark({ size: 1024, color: '#FFFFFF', scale: 0.82 })) },
   { file: 'android-icon-monochrome.png', size: 1024, svg: svg(1024, mark({ size: 1024, color: '#FFFFFF', scale: 0.82 })) },
-  { file: 'splash-icon.png', size: 512, svg: svg(512, mark({ size: 512, color: EMBER, scale: 1.5 })) },
-  { file: 'splash-icon-dark.png', size: 512, svg: svg(512, mark({ size: 512, color: EMBER_DARK, scale: 1.5 })) },
+  { file: 'splash-icon.png', size: 512, svg: svg(512, mark({ size: 512, color: TEAL, scale: 1.5 })) },
+  { file: 'splash-icon-dark.png', size: 512, svg: svg(512, mark({ size: 512, color: TEAL_DARK, scale: 1.5 })) },
   { file: 'notification-icon.png', size: 96, svg: svg(96, mark({ size: 96, color: '#FFFFFF', scale: 1.4 })) },
 ];
 

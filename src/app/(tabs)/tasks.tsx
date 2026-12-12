@@ -16,6 +16,7 @@ import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { ErrorState, LoadingState } from '@/components/ui/StateViews';
 import { Text } from '@/components/ui/Text';
+import { inputStyle } from '@/components/ui/TextField';
 import { QUADRANT_INFO } from '@/domain/quadrants';
 import { DUE_BUCKET_LABELS, groupByDue } from '@/domain/taskGroups';
 import {
@@ -35,11 +36,9 @@ import { useDatabase } from '@/state/database';
 import { useBlocks, useCategories, useTasks } from '@/state/queries';
 import { useTaskViewStore } from '@/state/taskViewStore';
 import { useTheme } from '@/theme/theme';
-import { radius, space, typography } from '@/theme/tokens';
+import { elevation, radius, space, typography } from '@/theme/tokens';
 
-type Row =
-  | { type: 'header'; key: string; label: string; count: number }
-  | { type: 'task'; key: string; task: Task; first: boolean; last: boolean };
+type Row = { type: 'header'; key: string; label: string; count: number } | { type: 'task'; key: string; task: Task };
 
 const STATUS_OPTIONS = [
   { value: 'active', label: 'Active' },
@@ -51,7 +50,7 @@ export default function TasksScreen() {
   const db = useDatabase();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const today = useToday();
   const { filter, sort, setFilter, resetFilters, setSort } = useTaskViewStore();
   const [sheet, setSheet] = useState<'filter' | 'sort' | null>(null);
@@ -73,7 +72,7 @@ export default function TasksScreen() {
     const out: Row[] = [];
     for (const g of groups) {
       if (g.label) out.push({ type: 'header', key: `h-${g.key}`, label: g.label, count: g.tasks.length });
-      g.tasks.forEach((task, i) => out.push({ type: 'task', key: task.id, task, first: i === 0, last: i === g.tasks.length - 1 }));
+      g.tasks.forEach((task) => out.push({ type: 'task', key: task.id, task }));
     }
     return out;
   }, [allTasks, blocksQuery.data, filter, sort, today]);
@@ -120,14 +119,15 @@ export default function TasksScreen() {
         right={
           <IconButton
             icon="plus"
-            variant="accent"
+            variant="pink"
+            size={46}
             accessibilityLabel="New task"
             onPress={() => router.push({ pathname: '/task-editor', params: quickAddParams(quickAddDefaults()) })}
           />
         }
       />
-      <View style={[styles.search, { backgroundColor: colors.surfaceMuted }]}>
-        <Icon name="search" size={18} color={colors.textTertiary} />
+      <View style={[styles.search, { backgroundColor: colors.surface }, scheme === 'light' && elevation(colors, 1)]}>
+        <Icon name="search" size={19} color={colors.textSecondary} />
         <TextInput
           value={filter.search}
           onChangeText={(search) => setFilter({ search })}
@@ -136,7 +136,7 @@ export default function TasksScreen() {
           selectionColor={colors.accent}
           returnKeyType="search"
           accessibilityLabel="Search tasks"
-          style={[typography.callout, styles.searchInput, { color: colors.text }]}
+          style={inputStyle(typography.callout, styles.searchInput, { color: colors.text })}
         />
         {filter.search ? (
           <PressableScale onPress={() => setFilter({ search: '' })} hitSlop={10} accessibilityLabel="Clear search">
@@ -155,7 +155,6 @@ export default function TasksScreen() {
           label={activeFilters ? `Filters · ${activeFilters}` : 'Filter'}
           icon="filter"
           selected={activeFilters > 0}
-          tint={colors.accent}
           onPress={() => setSheet('filter')}
         />
         <Chip label={TASK_SORT_LABELS[sort]} icon="sort" onPress={() => setSheet('sort')} accessibilityLabel={`Sort: ${TASK_SORT_LABELS[sort]}`} />
@@ -179,10 +178,10 @@ export default function TasksScreen() {
   ) : !allTasks ? (
     <LoadingState />
   ) : allTasks.length === 0 ? (
-    <EmptyState icon="inbox" title="No tasks yet" message="Capture everything on your mind. You can prioritize it in the matrix afterwards." />
+    <EmptyState doodle="plane" title="No tasks yet" message="Capture everything on your mind. You can prioritize it in the matrix afterwards." />
   ) : (
     <EmptyState
-      icon="search"
+      doodle="stones"
       title="Nothing matches"
       message={filter.status === 'completed' ? 'No completed tasks match these filters.' : 'Try a different search or clear your filters.'}
       actionLabel={activeFilters || filter.search ? undefined : 'Add task'}
@@ -211,23 +210,22 @@ export default function TasksScreen() {
         renderItem={({ item }) =>
           item.type === 'header' ? (
             <View style={styles.groupHeader}>
-              <Text variant="overline" tone={item.key === 'h-overdue' ? 'danger' : 'tertiary'}>
+              <Text variant="calloutStrong" tone={item.key === 'h-overdue' ? 'danger' : 'primary'}>
                 {item.label}
               </Text>
-              <Text variant="caption" tone="tertiary">
-                {item.count}
-              </Text>
+              <View style={[styles.countPill, { backgroundColor: item.key === 'h-overdue' ? colors.dangerSoft : colors.surface }]}>
+                <Text variant="caption" tone={item.key === 'h-overdue' ? 'danger' : 'secondary'}>
+                  {item.count}
+                </Text>
+              </View>
             </View>
           ) : (
             <View
               style={[
                 styles.rowCard,
-                { backgroundColor: colors.surface, borderColor: colors.border },
-                item.first && styles.rowFirst,
-                item.last && styles.rowLast,
-                !item.first && { borderTopWidth: 0 },
+                { backgroundColor: colors.surface },
+                scheme === 'dark' ? { borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border } : elevation(colors, 1),
               ]}>
-              {!item.first ? <View style={[styles.sep, { backgroundColor: colors.border }]} /> : null}
               <TaskRow
                 task={item.task}
                 category={item.task.categoryId ? categories.get(item.task.categoryId) : null}
@@ -263,14 +261,12 @@ function quickAddParams(d: Partial<TaskInput>): Record<string, string> {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   list: { paddingHorizontal: SCREEN_GUTTER, paddingBottom: space.xxxl },
-  headerBlock: { gap: space.lg, marginBottom: space.lg },
-  search: { flexDirection: 'row', alignItems: 'center', gap: space.sm, borderRadius: radius.md, paddingHorizontal: space.md, height: 44 },
+  headerBlock: { gap: space.lg, marginBottom: space.md },
+  search: { flexDirection: 'row', alignItems: 'center', gap: space.sm + 2, borderRadius: radius.pill, paddingHorizontal: space.lg + 2, height: 52 },
   searchInput: { flex: 1, paddingVertical: 0 },
   chips: { gap: space.sm, paddingRight: space.lg },
-  groupHeader: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: space.xs, paddingTop: space.lg, paddingBottom: space.sm },
-  rowCard: { borderLeftWidth: StyleSheet.hairlineWidth, borderRightWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
-  rowFirst: { borderTopWidth: StyleSheet.hairlineWidth, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg },
-  rowLast: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomLeftRadius: radius.lg, borderBottomRightRadius: radius.lg },
-  sep: { height: StyleSheet.hairlineWidth, marginLeft: 52 },
+  groupHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.xs, paddingTop: space.lg, paddingBottom: space.sm + 2 },
+  countPill: { borderRadius: radius.pill, minWidth: 28, paddingHorizontal: space.sm, paddingVertical: 3, alignItems: 'center' },
+  rowCard: { borderRadius: radius.lg - 2, marginBottom: space.sm + 2 },
   footer: { paddingTop: space.lg },
 });

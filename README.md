@@ -13,26 +13,36 @@ There is no account, backend, subscription, ads or AI. Everything is stored in S
 
 <p>
   <img src="docs/screenshots/light-today.png" width="200" alt="Today screen" />
-  <img src="docs/screenshots/light-matrix.png" width="200" alt="Eisenhower Matrix" />
+  <img src="docs/screenshots/light-matrix.png" width="200" alt="Eisenhower Matrix with the sort quiz" />
   <img src="docs/screenshots/light-planner.png" width="200" alt="Time-blocking planner" />
-  <img src="docs/screenshots/dark-focus.png" width="200" alt="Focus timer in dark mode" />
+  <img src="docs/screenshots/light-focus.png" width="200" alt="Focus timer" />
 </p>
 <p>
+  <img src="docs/screenshots/light-insights.png" width="200" alt="Insights overview" />
+  <img src="docs/screenshots/light-trends.png" width="200" alt="Insights trends with the consistency chart" />
   <img src="docs/screenshots/light-tasks.png" width="200" alt="Task list" />
-  <img src="docs/screenshots/dark-insights.png" width="200" alt="Insights in dark mode" />
+  <img src="docs/screenshots/dark-today.png" width="200" alt="Today in dark mode" />
 </p>
+
+More screens: [`docs/showcase/every-screen-light.jpg`](docs/showcase/every-screen-light.jpg) and [`docs/showcase/every-screen-dark.jpg`](docs/showcase/every-screen-dark.jpg).
 
 ## Features
 
 | Screen | What it does |
 | --- | --- |
-| **Today** | Greeting and date. A "right now" card answers *what should I work on?*: the running session, then the current block, then the top-ranked task. Also shows daily progress (done/total, focus minutes, sessions), quick add, your top 3 priorities and today's schedule. Settings and Insights open from the header. |
+| **Today** | Greeting (with your name, if you set one) and date. Two tiles answer *what do I do first?*: the pink tile shows the running session, the current block or the top-ranked task, and the teal tile runs the timer in place. Below: a quick-add card with due-date and quadrant chips, today's progress (done/total, focus time, sessions), tabs for your ranked priorities, the day's schedule and what you finished, your matrix at a glance, and a daily quote. Settings and Insights open from the header. |
 | **Tasks** | Full CRUD: title, notes, due date, optional time, priority, estimate, category and quadrant, with created/updated timestamps. Search, filters (quadrant, priority, category, due), sorting (smart, due, priority, created, title) and grouping by due date. |
-| **Matrix** | A 2×2 for Q1 Do first, Q2 Schedule, Q3 Delegate and Q4 Eliminate. Each quadrant has a count, description and add button. A triage tray sorts unsorted tasks with one tap, and an action sheet lets you move, edit, complete, focus or schedule a task. On narrow phones the grid becomes a single column. |
-| **Planner** | Hourly timeline with a current-time line. Day navigation by arrows, week strip or calendar. Tap an empty time to create a block, or tap a block to edit it. Overlapping blocks sit side by side with a warning. Shows total planned time. An unscheduled-tasks sheet can place a task in the next free slot with one tap. |
-| **Focus** | Pomodoro timer (25/5/15 by default, long break after 4). Start, pause, resume, reset and skip. Pick a task, see progress and cycle dots, and get a completion banner, haptics and a notification. Keeps the screen awake while running and shows recent session history. |
-| **Insights** | Today and this-week stats with honest deltas: no percentage when there is no baseline. Shows your streak, focus minutes, tasks completed and daily completion rate over 7, 14 or 30 days, plus when you focus best and a full daily table. Every number comes from SQLite. With no history yet, it shows an empty state. |
-| **Settings** | Theme (System/Light/Dark), timer lengths, long-break interval, planner day start and end, week start, notification permission and toggles, block reminder lead time and haptics. Also categories, JSON export via the share sheet, and reset all data. |
+| **Matrix** | A 2×2 of pastel tiles for Q1 Do first, Q2 Schedule, Q3 Delegate and Q4 Eliminate, each with a count, description, top tasks and an add button. A yes-or-no sort quiz ("Is it important?", "Is it urgent?") files unsorted tasks, or you can pick a quadrant directly. An action sheet lets you move, edit, complete, focus or schedule a task. On narrow phones the grid becomes a single column. |
+| **Planner** | Hourly timeline with a current-time line. Day navigation by arrows, week strip or calendar. A "next block" card shows what is on now or next and starts a focus session for it. Tap an empty time to create a block, or tap a block to edit it. Overlapping blocks sit side by side with a warning. Shows total planned time. An unscheduled-tasks sheet can place a task in the next free slot with one tap. |
+| **Focus** | Pomodoro timer (25/5/15 by default, long break after 4) on a curved header whose colour follows the phase. Start, pause, resume, reset and skip. Pick a task, or type a new one and start right away; see progress and cycle dots, and get a completion banner, haptics and a notification. Keeps the screen awake while running and shows recent session history. |
+| **Insights** | A performance tracker in two tabs. **Overview:** this week's tasks, focus time and pomodoros against the same days last week (no percentage when there is no baseline), a one-word monthly result based on how many due tasks you finished, your streak with the week as dots, and the tasks you focused on most. **Trends:** focus consistency, tasks completed and completion rate over 7, 14 or 30 days with a dashed average line, when you focus best, and a full daily table. Every number comes from SQLite. With no history yet, it shows an empty state. |
+| **Settings** | An optional first name for the greeting, theme (System/Light/Dark), timer lengths, long-break interval, planner day start and end, week start, notification permission and toggles, block reminder lead time and haptics. Also categories, JSON export via the share sheet, and reset all data. |
+
+## Design
+
+The interface is calm and soft: a mint-grey canvas, white rounded cards, a deep-teal accent and pastel tiles (pink for Do first, lavender for Schedule, sky for Delegate, grey for Eliminate). Controls are pills and round buttons, and the bottom bar is a floating pill whose active tab expands into a label. Type is set in [Jost](https://fonts.google.com/specimen/Jost) (SIL Open Font License), with tabular figures for timers and stats. The hand-drawn doodles (candle, brain, paper plane, stones, faces and so on) are original SVG drawings in `src/components/ui/Doodle.tsx`.
+
+Every colour pair is checked for contrast (4.5:1 for text) in both themes. Charts follow one rule: a single series in a context grey, with the selected bar in the accent colour and a direct label, plus a labelled dashed line for the average. Each bar is its own accessible element, and a table under the charts lists every number.
 
 ## Getting started
 
@@ -136,10 +146,10 @@ All seven stages are complete:
 
 What was checked:
 
-- **Tests:** 82 Jest tests in 11 suites. They cover the timer engine, the timer store across restarts, task ranking, filtering and grouping, planner overlap/layout/free slots, analytics, settings normalization, dates and chart scales. Repository tests run against real SQLite: migrations, constraints, foreign-key behaviour, transaction atomicity, export/reset and file reopen.
+- **Tests:** 95 Jest tests in 13 suites. They cover the timer engine, the timer store across restarts, task ranking, filtering and grouping, quadrant mapping, planner overlap/layout/free slots, analytics and insights (monthly result, most-focused tasks, week dots, daily quotes), settings normalization, dates and chart scales. Repository tests run against real SQLite: migrations, constraints, foreign-key behaviour, transaction atomicity, export/reset and file reopen.
 - **Static checks:** `tsc --noEmit` and `expo lint` are clean.
 - **Native bundles:** `expo export` produces Android and iOS Hermes bundles.
-- **Browser run:** the web build was driven with Playwright at 390 px and 320 px widths, in light and dark themes. The run created tasks, triaged them, scheduled blocks (including overlaps), ran full focus sessions with a simulated clock and checked Insights, with no runtime errors.
+- **Browser run:** the web build was driven with Playwright at 390 px and 320 px widths, in light and dark themes. The run created tasks, triaged them, scheduled blocks (including overlaps), ran full focus sessions with a simulated clock and checked Insights, with no runtime errors. For the redesign, a second run used a simulated clock to live through two weeks of use (tasks, completions, focus sessions at different hours) and then captured every screen in both themes.
 - **expo-doctor:** 18 of 20 checks pass. The other two need network access to Expo's API and React Native Directory, which the build sandbox blocked.
 
 ## Known limitations

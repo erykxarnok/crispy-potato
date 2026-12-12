@@ -118,7 +118,7 @@ export function TaskSortSheet({ visible, onClose, sort, onChange }: { visible: b
               onChange(key);
               onClose();
             }}
-            style={[styles.option, { backgroundColor: selected ? colors.accentSoft : colors.surfaceMuted }]}>
+            style={[styles.option, { backgroundColor: selected ? colors.selected.bg : colors.surfaceMuted }]}>
             <View style={styles.flex}>
               <Text variant="calloutStrong" tone={selected ? 'accent' : 'primary'}>
                 {TASK_SORT_LABELS[key]}

@@ -5,10 +5,12 @@ import type { Task } from '@/domain/tasks';
 import { useTheme } from '@/theme/theme';
 import { radius, space } from '@/theme/tokens';
 
+import { Doodle } from '../ui/Doodle';
 import { Icon, type IconName } from '../ui/Icon';
 import { PressableScale } from '../ui/PressableScale';
 import { Sheet } from '../ui/Sheet';
 import { Text } from '../ui/Text';
+import { QUADRANT_DOODLE } from './quadrantArt';
 
 export interface TaskActionSheetProps {
   task: Task | null;
@@ -44,17 +46,18 @@ export function TaskActionSheet({ task, onClose, onMove, onEdit, onToggle, onFoc
               accessibilityLabel={`${current ? 'Currently in' : 'Move to'} ${info.code} ${info.label}`}
               disabled={current}
               onPress={run((t) => onMove(t, q))}
-              style={[styles.tile, { backgroundColor: tone.soft, borderColor: current ? tone.fg : 'transparent' }]}>
-              <Text variant="caption" color={tone.fg} style={styles.code}>
-                {info.code}
-                {current ? ' · current' : ''}
-              </Text>
-              <Text variant="calloutStrong" color={tone.fg}>
-                {info.label}
-              </Text>
-              <Text variant="caption" tone="secondary" numberOfLines={1}>
-                {info.description}
-              </Text>
+              style={[styles.tile, { backgroundColor: tone.soft, borderColor: current ? colors.text : 'transparent' }]}>
+              <View style={styles.tileText}>
+                <Text variant="caption" color={tone.fg}>
+                  {info.code}
+                  {current ? ' · current' : ''}
+                </Text>
+                <Text variant="calloutStrong">{info.label}</Text>
+                <Text variant="caption" tone="secondary" numberOfLines={2}>
+                  {info.description}
+                </Text>
+              </View>
+              <Doodle name={QUADRANT_DOODLE[q]} size={36} />
             </PressableScale>
           );
         })}
@@ -73,7 +76,9 @@ function Action({ icon, label, onPress }: { icon: IconName; label: string; onPre
   const { colors } = useTheme();
   return (
     <PressableScale onPress={onPress} activeScale={0.99} activeOpacity={0.6} style={styles.action} accessibilityLabel={label}>
-      <Icon name={icon} size={20} color={colors.textSecondary} />
+      <View style={[styles.actionIcon, { backgroundColor: colors.surfaceMuted }]}>
+        <Icon name={icon} size={18} color={colors.text} />
+      </View>
       <Text variant="callout">{label}</Text>
     </PressableScale>
   );
@@ -81,8 +86,9 @@ function Action({ icon, label, onPress }: { icon: IconName; label: string; onPre
 
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginBottom: space.xs },
-  tile: { flexBasis: '47%', flexGrow: 1, borderRadius: radius.md, borderWidth: 1.5, padding: space.md, gap: 2 },
-  code: { fontWeight: '700', letterSpacing: 0.5 },
+  tile: { flexBasis: '47%', flexGrow: 1, flexDirection: 'row', alignItems: 'flex-start', borderRadius: radius.md + 2, borderWidth: 1.5, padding: space.md, gap: space.xs },
+  tileText: { flex: 1, gap: 2 },
   divider: { height: StyleSheet.hairlineWidth, marginVertical: space.xs },
-  action: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md },
+  action: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm },
+  actionIcon: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
 });

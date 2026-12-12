@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { haptics } from '@/services/haptics';
 import { useTheme } from '@/theme/theme';
-import { radius, space } from '@/theme/tokens';
+import { radius, space, type Pastel } from '@/theme/tokens';
 
 import { Icon, type IconName } from './Icon';
 import { PressableScale } from './PressableScale';
@@ -15,26 +15,35 @@ export interface ChipProps {
   icon?: IconName;
   /** Coloured dot before the label (categories). */
   dotColor?: string;
-  /** Selected tint (defaults to accent). */
-  tint?: string;
+  /** Pastel fill used when selected (defaults to the pink "selected" pastel). */
+  tint?: Pastel;
+  /** Always filled with the tint (category-style chips), outlined only when no tint. */
+  filled?: boolean;
+  /** Chip drawn on a pastel tile: idle chips get a translucent white fill instead of a border. */
+  onTint?: boolean;
   accessibilityLabel?: string;
 }
 
-export function Chip({ label, selected = false, onPress, icon, dotColor, tint, accessibilityLabel }: ChipProps) {
-  const { colors } = useTheme();
-  const active = tint ?? colors.text;
-  const fg = selected ? colors.surface : colors.textSecondary;
+/** Pill chip: outlined when idle, pastel-filled when selected. */
+export function Chip({ label, selected = false, onPress, icon, dotColor, tint, filled, onTint, accessibilityLabel }: ChipProps) {
+  const { colors, scheme } = useTheme();
+  const fill = tint ?? colors.selected;
+  const solid = selected || (filled && !!tint);
+  const idleOnTint = scheme === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.55)';
+  const fg = solid ? fill.ink : colors.text;
   const content = (
     <View
       style={[
         styles.chip,
-        selected
-          ? { backgroundColor: active, borderColor: active }
-          : { backgroundColor: colors.surface, borderColor: colors.border },
+        solid
+          ? { backgroundColor: fill.bg, borderColor: fill.bg }
+          : onTint
+            ? { backgroundColor: idleOnTint, borderColor: 'transparent' }
+            : { backgroundColor: 'transparent', borderColor: colors.borderStrong },
       ]}>
       {dotColor ? <View style={[styles.dot, { backgroundColor: dotColor }]} /> : null}
       {icon ? <Icon name={icon} size={15} color={fg} strokeWidth={2} /> : null}
-      <Text variant="subhead" color={fg} numberOfLines={1}>
+      <Text variant="subhead" color={fg} numberOfLines={1} style={styles.label}>
         {label}
       </Text>
     </View>
@@ -60,10 +69,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.xs + 2,
-    height: 34,
-    paddingHorizontal: space.md,
+    height: 36,
+    paddingHorizontal: space.md + 2,
     borderRadius: radius.pill,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
   },
+  label: { fontWeight: '400' },
   dot: { width: 8, height: 8, borderRadius: 4 },
 });

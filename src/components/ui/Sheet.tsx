@@ -62,7 +62,7 @@ export function Sheet({ visible, onClose, title, subtitle, children }: SheetProp
           <View style={[styles.grabber, { backgroundColor: colors.borderStrong }]} />
           {title ? (
             <View style={styles.header}>
-              <Text variant="title3" accessibilityRole="header">
+              <Text variant="title2" accessibilityRole="header">
                 {title}
               </Text>
               {subtitle ? (
@@ -83,8 +83,8 @@ export function Sheet({ visible, onClose, title, subtitle, children }: SheetProp
 
 const styles = StyleSheet.create({
   anchor: { flex: 1, justifyContent: 'flex-end' },
-  panel: { borderTopLeftRadius: radius.xl + 4, borderTopRightRadius: radius.xl + 4, paddingTop: space.sm },
-  grabber: { alignSelf: 'center', width: 38, height: 5, borderRadius: 3, marginBottom: space.md },
-  header: { paddingHorizontal: space.xl, gap: space.xxs, marginBottom: space.md },
-  body: { paddingHorizontal: space.xl, gap: space.sm },
+  panel: { borderTopLeftRadius: radius.xl + 2, borderTopRightRadius: radius.xl + 2, paddingTop: space.sm + 2 },
+  grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, marginBottom: space.lg },
+  header: { paddingHorizontal: space.xl + 2, gap: space.xs, marginBottom: space.lg },
+  body: { paddingHorizontal: space.xl + 2, gap: space.sm },
 });

@@ -40,7 +40,7 @@ export function TaskPickerSheet({ visible, tasks, today, selectedId, title = 'Ch
     <Sheet visible={visible} onClose={onClose} title={title}>
       <TextField value={query} onChangeText={setQuery} placeholder="Search open tasks" accessibilityLabel="Search open tasks" />
       {allowNone ? (
-        <PressableScale onPress={() => pick(null)} style={[styles.option, { backgroundColor: selectedId === null ? colors.accentSoft : colors.surfaceMuted }]} accessibilityLabel="No task">
+        <PressableScale onPress={() => pick(null)} style={[styles.option, { backgroundColor: selectedId === null ? colors.selected.bg : colors.surfaceMuted }]} accessibilityLabel="No task">
           <Text variant="callout" tone="secondary" style={styles.flex}>
             No task
           </Text>
@@ -61,7 +61,7 @@ export function TaskPickerSheet({ visible, tasks, today, selectedId, title = 'Ch
               accessibilityRole="radio"
               accessibilityState={{ selected }}
               accessibilityLabel={task.title}
-              style={[styles.option, { backgroundColor: selected ? colors.accentSoft : colors.surfaceMuted }]}>
+              style={[styles.option, { backgroundColor: selected ? colors.selected.bg : colors.surfaceMuted }]}>
               <View style={styles.flex}>
                 <Text variant="callout" numberOfLines={2}>
                   {task.title}
