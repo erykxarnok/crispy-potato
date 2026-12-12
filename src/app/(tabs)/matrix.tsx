@@ -1,0 +1,194 @@
+import { useRouter } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
+
+import { QuadrantCard } from '@/components/matrix/QuadrantCard';
+import { TaskActionSheet } from '@/components/matrix/TaskActionSheet';
+import { TriageTray } from '@/components/matrix/TriageTray';
+import { TaskList } from '@/components/tasks/TaskList';
+import { Button } from '@/components/ui/Button';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { IconButton } from '@/components/ui/IconButton';
+import { Screen } from '@/components/ui/Screen';
+import { ScreenHeader } from '@/components/ui/ScreenHeader';
+import { Sheet } from '@/components/ui/Sheet';
+import { ErrorState, LoadingState } from '@/components/ui/StateViews';
+import { Text } from '@/components/ui/Text';
+import { QUADRANT_INFO, QUADRANTS, type Quadrant } from '@/domain/quadrants';
+import { rankTasks, type Task } from '@/domain/tasks';
+import { useFocusLauncher } from '@/hooks/useFocusLauncher';
+import { useLookup } from '@/hooks/useLookup';
+import { moveTask, toggleTask } from '@/state/actions';
+import { useToday } from '@/state/clock';
+import { useDatabase } from '@/state/database';
+import { useCategories, useTasks } from '@/state/queries';
+import { space } from '@/theme/tokens';
+
+export default function MatrixScreen() {
+  const db = useDatabase();
+  const router = useRouter();
+  const today = useToday();
+  const launchFocus = useFocusLauncher();
+  const { width } = useWindowDimensions();
+  const singleColumn = width < 360;
+
+  const tasksQuery = useTasks();
+  const categories = useLookup(useCategories().data);
+  const [actionTask, setActionTask] = useState<Task | null>(null);
+  const [openQuadrant, setOpenQuadrant] = useState<Quadrant | null>(null);
+
+  const groups = useMemo(() => {
+    const open = rankTasks(tasksQuery.data ?? [], { today });
+    const byQuadrant: Record<Quadrant, Task[]> = { do: [], schedule: [], delegate: [], eliminate: [] };
+    const unsorted: Task[] = [];
+    for (const t of open) {
+      if (t.quadrant) byQuadrant[t.quadrant].push(t);
+      else unsorted.push(t);
+    }
+    return { byQuadrant, unsorted, total: open.length };
+  }, [tasksQuery.data, today]);
+
+  const addTo = (quadrant: Quadrant) => router.push({ pathname: '/task-editor', params: { quadrant } });
+  const onToggle = (task: Task) => void toggleTask(db, task);
+  const onMove = (task: Task, quadrant: Quadrant | null) => void moveTask(db, task.id, quadrant);
+
+  const card = (q: Quadrant) => (
+    <QuadrantCard
+      key={q}
+      style={singleColumn ? undefined : styles.cell}
+      quadrant={q}
+      tasks={groups.byQuadrant[q]}
+      limit={singleColumn ? 5 : 4}
+      onOpen={() => setOpenQuadrant(q)}
+      onAdd={() => addTo(q)}
+      onTaskPress={setActionTask}
+      onToggle={onToggle}
+    />
+  );
+
+  const doCount = groups.byQuadrant.do.length;
+  const subtitle =
+    groups.total === 0
+      ? 'Decide what matters.'
+      : doCount > 0
+        ? `${doCount} to do first · ${groups.unsorted.length} unsorted`
+        : `${groups.total} open · ${groups.unsorted.length} unsorted`;
+
+  return (
+    <Screen withTabBar>
+      <ScreenHeader
+        title="Matrix"
+        subtitle={subtitle}
+        right={<IconButton icon="plus" variant="accent" accessibilityLabel="New task" onPress={() => router.push('/task-editor')} />}
+      />
+
+      {tasksQuery.error ? (
+        <ErrorState message={tasksQuery.error.message} />
+      ) : !tasksQuery.data ? (
+        <LoadingState />
+      ) : (
+        <>
+          {groups.unsorted.length > 0 ? (
+            <TriageTray tasks={groups.unsorted} onSort={onMove} onTaskPress={setActionTask} />
+          ) : null}
+
+          {groups.total === 0 ? (
+            <EmptyState
+              icon="matrix"
+              title="Your matrix is empty"
+              message="Add tasks to a quadrant to separate what is urgent from what is important."
+              actionLabel="Add a task"
+              onAction={() => router.push('/task-editor')}
+            />
+          ) : null}
+
+          <View style={styles.matrix} accessibilityLabel="Eisenhower matrix">
+            {singleColumn ? (
+              QUADRANTS.map(card)
+            ) : (
+              <>
+                <View style={styles.axisRow}>
+                  <Text variant="overline" tone="tertiary" style={styles.axis} align="center">
+                    Urgent
+                  </Text>
+                  <Text variant="overline" tone="tertiary" style={styles.axis} align="center">
+                    Not urgent
+                  </Text>
+                </View>
+                <Text variant="overline" tone="tertiary">
+                  Important
+                </Text>
+                <View style={styles.row}>
+                  {card('do')}
+                  {card('schedule')}
+                </View>
+                <Text variant="overline" tone="tertiary" style={styles.rowLabel}>
+                  Not important
+                </Text>
+                <View style={styles.row}>
+                  {card('delegate')}
+                  {card('eliminate')}
+                </View>
+              </>
+            )}
+          </View>
+        </>
+      )}
+
+      <TaskActionSheet
+        task={actionTask}
+        onClose={() => setActionTask(null)}
+        onMove={onMove}
+        onToggle={onToggle}
+        onEdit={(t) => router.push({ pathname: '/task-editor', params: { id: t.id } })}
+        onFocus={(t) => void launchFocus(t.id)}
+        onSchedule={(t) => router.push({ pathname: '/block-editor', params: { taskId: t.id, date: today } })}
+      />
+
+      <Sheet
+        visible={openQuadrant !== null}
+        onClose={() => setOpenQuadrant(null)}
+        title={openQuadrant ? `${QUADRANT_INFO[openQuadrant].code} · ${QUADRANT_INFO[openQuadrant].label}` : undefined}
+        subtitle={openQuadrant ? QUADRANT_INFO[openQuadrant].guidance : undefined}>
+        {openQuadrant && groups.byQuadrant[openQuadrant].length > 0 ? (
+          <TaskList
+            tasks={groups.byQuadrant[openQuadrant]}
+            categories={categories}
+            today={today}
+            showQuadrant={false}
+            onToggle={onToggle}
+            onPress={(t) => {
+              setOpenQuadrant(null);
+              setActionTask(t);
+            }}
+          />
+        ) : (
+          <Text variant="footnote" tone="tertiary">
+            No open tasks in this quadrant.
+          </Text>
+        )}
+        {openQuadrant ? (
+          <Button
+            label={`Add to ${QUADRANT_INFO[openQuadrant].label}`}
+            icon="plus"
+            variant="secondary"
+            onPress={() => {
+              const q = openQuadrant;
+              setOpenQuadrant(null);
+              addTo(q);
+            }}
+          />
+        ) : null}
+      </Sheet>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  matrix: { gap: space.sm },
+  axisRow: { flexDirection: 'row', gap: space.sm },
+  axis: { flex: 1 },
+  row: { flexDirection: 'row', gap: space.sm },
+  cell: { flex: 1 },
+  rowLabel: { marginTop: space.sm },
+});
