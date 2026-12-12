@@ -1,0 +1,307 @@
+import { diffDays, isDayKey, parseTime, toDayKey, type DayKey } from '@/lib/dates';
+
+import { isQuadrant, type Quadrant } from './quadrants';
+
+export type Priority = 0 | 1 | 2 | 3;
+
+export const PRIORITY_LABELS: Record<Priority, string> = {
+  0: 'None',
+  1: 'Low',
+  2: 'Medium',
+  3: 'High',
+};
+
+export interface Task {
+  id: string;
+  title: string;
+  description: string;
+  dueDate: DayKey | null;
+  /** "HH:MM", only meaningful with a due date. */
+  dueTime: string | null;
+  priority: Priority;
+  estimatedMinutes: number | null;
+  categoryId: string | null;
+  /** Eisenhower quadrant; null means not yet triaged. */
+  quadrant: Quadrant | null;
+  completedAt: number | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface TaskInput {
+  title: string;
+  description?: string;
+  dueDate?: DayKey | null;
+  dueTime?: string | null;
+  priority?: number;
+  estimatedMinutes?: number | null;
+  categoryId?: string | null;
+  quadrant?: Quadrant | null;
+}
+
+export type NormalizedTaskInput = Required<
+  Pick<Task, 'title' | 'description' | 'dueDate' | 'dueTime' | 'priority' | 'estimatedMinutes' | 'categoryId' | 'quadrant'>
+>;
+
+export type TaskInputErrors = Partial<Record<keyof TaskInput, string>>;
+
+export type ValidationResult<T, E> = { ok: true; value: T } | { ok: false; errors: E };
+
+export const TASK_LIMITS = {
+  titleMax: 200,
+  descriptionMax: 2000,
+  estimateMax: 1440,
+} as const;
+
+export function isPriority(value: unknown): value is Priority {
+  return value === 0 || value === 1 || value === 2 || value === 3;
+}
+
+/** Validates and normalizes user input for creating or updating a task. */
+export function validateTaskInput(input: TaskInput): ValidationResult<NormalizedTaskInput, TaskInputErrors> {
+  const errors: TaskInputErrors = {};
+  const title = (input.title ?? '').trim().replace(/\s+/g, ' ');
+  const description = (input.description ?? '').trim();
+
+  if (!title) errors.title = 'Give your task a title.';
+  else if (title.length > TASK_LIMITS.titleMax) errors.title = `Keep the title under ${TASK_LIMITS.titleMax} characters.`;
+
+  if (description.length > TASK_LIMITS.descriptionMax) {
+    errors.description = `Keep notes under ${TASK_LIMITS.descriptionMax} characters.`;
+  }
+
+  const dueDate = input.dueDate ?? null;
+  if (dueDate !== null && !isDayKey(dueDate)) errors.dueDate = 'Choose a valid date.';
+
+  const dueTime = input.dueTime ?? null;
+  if (dueTime !== null) {
+    if (parseTime(dueTime) === null) errors.dueTime = 'Choose a valid time.';
+    else if (dueDate === null) errors.dueTime = 'Pick a due date before adding a time.';
+  }
+
+  const priority = input.priority ?? 0;
+  if (!isPriority(priority)) errors.priority = 'Choose a priority.';
+
+  const estimate = input.estimatedMinutes ?? null;
+  if (estimate !== null && (!Number.isInteger(estimate) || estimate < 1 || estimate > TASK_LIMITS.estimateMax)) {
+    errors.estimatedMinutes = 'Estimate between 1 minute and 24 hours.';
+  }
+
+  const quadrant = input.quadrant ?? null;
+  if (quadrant !== null && !isQuadrant(quadrant)) errors.quadrant = 'Choose a quadrant.';
+
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  return {
+    ok: true,
+    value: {
+      title,
+      description,
+      dueDate,
+      dueTime,
+      priority: priority as Priority,
+      estimatedMinutes: estimate,
+      categoryId: input.categoryId ?? null,
+      quadrant,
+    },
+  };
+}
+
+export function isCompleted(task: Pick<Task, 'completedAt'>): boolean {
+  return task.completedAt !== null;
+}
+
+export function isOverdue(task: Pick<Task, 'dueDate' | 'completedAt'>, today: DayKey): boolean {
+  return task.completedAt === null && task.dueDate !== null && task.dueDate < today;
+}
+
+export function isDueToday(task: Pick<Task, 'dueDate'>, today: DayKey): boolean {
+  return task.dueDate === today;
+}
+
+export interface RankContext {
+  today: DayKey;
+  /** Task ids with a time block scheduled today. */
+  scheduledToday?: ReadonlySet<string>;
+}
+
+const QUADRANT_WEIGHT: Record<Quadrant | 'none', number> = {
+  do: 400,
+  schedule: 250,
+  delegate: 150,
+  none: 100,
+  eliminate: 0,
+};
+
+const PRIORITY_WEIGHT: Record<Priority, number> = { 0: 0, 1: 20, 2: 50, 3: 90 };
+
+/**
+ * Priority score used to answer "what should I do first?".
+ * Quadrant dominates, then explicit priority, then deadline pressure. Overdue work is treated as
+ * urgent; items scheduled for today get a boost so the plan and the list agree.
+ */
+export function taskScore(task: Task, ctx: RankContext): number {
+  if (task.completedAt !== null) return -Infinity;
+  let score = QUADRANT_WEIGHT[task.quadrant ?? 'none'] + PRIORITY_WEIGHT[task.priority];
+
+  if (task.dueDate) {
+    const days = diffDays(ctx.today, task.dueDate);
+    if (days < 0) score += 220 + Math.min(60, -days * 10);
+    else if (days === 0) score += 160;
+    else if (days === 1) score += 80;
+    else if (days < 7) score += 40 - days * 4;
+  }
+  if (ctx.scheduledToday?.has(task.id)) score += 60;
+  return score;
+}
+
+function compareDue(a: Task, b: Task): number {
+  if (a.dueDate === b.dueDate) {
+    const ta = parseTime(a.dueTime) ?? Number.MAX_SAFE_INTEGER;
+    const tb = parseTime(b.dueTime) ?? Number.MAX_SAFE_INTEGER;
+    return ta - tb;
+  }
+  if (a.dueDate === null) return 1;
+  if (b.dueDate === null) return -1;
+  return a.dueDate < b.dueDate ? -1 : 1;
+}
+
+/** Incomplete tasks ordered by score (highest first), with stable, meaningful tie-breakers. */
+export function rankTasks(tasks: readonly Task[], ctx: RankContext): Task[] {
+  return tasks
+    .filter((t) => t.completedAt === null)
+    .map((task) => ({ task, score: taskScore(task, ctx) }))
+    .sort((a, b) => b.score - a.score || compareDue(a.task, b.task) || a.task.createdAt - b.task.createdAt)
+    .map((entry) => entry.task);
+}
+
+export function topPriorities(tasks: readonly Task[], ctx: RankContext, count = 3): Task[] {
+  return rankTasks(tasks, ctx).slice(0, count);
+}
+
+export type StatusFilter = 'active' | 'completed' | 'all';
+export type DueFilter = 'any' | 'overdue' | 'today' | 'upcoming' | 'none';
+
+export interface TaskFilter {
+  status: StatusFilter;
+  search: string;
+  quadrant: Quadrant | 'unsorted' | 'any';
+  categoryId: string | 'any';
+  priority: Priority | 'any';
+  due: DueFilter;
+}
+
+export const DEFAULT_TASK_FILTER: Readonly<TaskFilter> = Object.freeze({
+  status: 'active',
+  search: '',
+  quadrant: 'any',
+  categoryId: 'any',
+  priority: 'any',
+  due: 'any',
+});
+
+export function countActiveFilters(filter: TaskFilter): number {
+  let n = 0;
+  if (filter.quadrant !== 'any') n++;
+  if (filter.categoryId !== 'any') n++;
+  if (filter.priority !== 'any') n++;
+  if (filter.due !== 'any') n++;
+  return n;
+}
+
+export function matchesSearch(task: Pick<Task, 'title' | 'description'>, query: string): boolean {
+  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (terms.length === 0) return true;
+  const haystack = `${task.title}\n${task.description}`.toLowerCase();
+  return terms.every((term) => haystack.includes(term));
+}
+
+export function filterTasks(tasks: readonly Task[], filter: TaskFilter, today: DayKey): Task[] {
+  return tasks.filter((task) => {
+    if (filter.status === 'active' && task.completedAt !== null) return false;
+    if (filter.status === 'completed' && task.completedAt === null) return false;
+    if (filter.quadrant === 'unsorted' && task.quadrant !== null) return false;
+    if (filter.quadrant !== 'any' && filter.quadrant !== 'unsorted' && task.quadrant !== filter.quadrant) return false;
+    if (filter.categoryId !== 'any' && task.categoryId !== filter.categoryId) return false;
+    if (filter.priority !== 'any' && task.priority !== filter.priority) return false;
+    switch (filter.due) {
+      case 'overdue':
+        if (!task.dueDate || task.dueDate >= today) return false;
+        break;
+      case 'today':
+        if (task.dueDate !== today) return false;
+        break;
+      case 'upcoming':
+        if (!task.dueDate || task.dueDate <= today) return false;
+        break;
+      case 'none':
+        if (task.dueDate !== null) return false;
+        break;
+    }
+    return matchesSearch(task, filter.search);
+  });
+}
+
+export type TaskSort = 'smart' | 'due' | 'priority' | 'created' | 'title';
+
+export const TASK_SORT_LABELS: Record<TaskSort, string> = {
+  smart: 'Smart',
+  due: 'Due date',
+  priority: 'Priority',
+  created: 'Newest',
+  title: 'Title',
+};
+
+export function sortTasks(tasks: readonly Task[], sort: TaskSort, ctx: RankContext): Task[] {
+  const list = [...tasks];
+  const completedLast = (a: Task, b: Task) => Number(a.completedAt !== null) - Number(b.completedAt !== null);
+  switch (sort) {
+    case 'smart': {
+      const scores = new Map(list.map((t) => [t.id, taskScore(t, ctx)]));
+      return list.sort(
+        (a, b) =>
+          completedLast(a, b) ||
+          (scores.get(b.id) ?? 0) - (scores.get(a.id) ?? 0) ||
+          (b.completedAt ?? 0) - (a.completedAt ?? 0) ||
+          compareDue(a, b) ||
+          a.createdAt - b.createdAt,
+      );
+    }
+    case 'due':
+      return list.sort((a, b) => completedLast(a, b) || compareDue(a, b) || b.priority - a.priority);
+    case 'priority':
+      return list.sort((a, b) => completedLast(a, b) || b.priority - a.priority || compareDue(a, b));
+    case 'created':
+      return list.sort((a, b) => b.createdAt - a.createdAt);
+    case 'title':
+      return list.sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
+  }
+}
+
+export interface TodaySelection {
+  /** Incomplete tasks due today, overdue, or scheduled today. */
+  open: Task[];
+  /** Tasks completed today. */
+  done: Task[];
+}
+
+export function selectTodayTasks(
+  tasks: readonly Task[],
+  today: DayKey,
+  scheduledToday: ReadonlySet<string> = new Set(),
+): TodaySelection {
+  const open: Task[] = [];
+  const done: Task[] = [];
+  for (const task of tasks) {
+    if (task.completedAt !== null) {
+      if (toDayKey(task.completedAt) === today) done.push(task);
+    } else if ((task.dueDate !== null && task.dueDate <= today) || scheduledToday.has(task.id)) {
+      open.push(task);
+    }
+  }
+  return { open: rankTasks(open, { today, scheduledToday }), done };
+}
+
+export function completionRatio(done: number, open: number): number {
+  const total = done + open;
+  return total === 0 ? 0 : done / total;
+}
