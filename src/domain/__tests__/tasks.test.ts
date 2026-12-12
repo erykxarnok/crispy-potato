@@ -12,6 +12,7 @@ import {
   validateTaskInput,
   type Task,
 } from '../tasks';
+import { dueBucket, groupByDue } from '../taskGroups';
 
 const TODAY = '2026-12-12';
 let seq = 0;
@@ -155,5 +156,22 @@ describe('today selection', () => {
     expect(completionRatio(0, 0)).toBe(0);
     expect(isOverdue(overdue, TODAY)).toBe(true);
     expect(isOverdue(dueToday, TODAY)).toBe(false);
+  });
+});
+
+describe('due grouping', () => {
+  it('buckets tasks relative to today and keeps order', () => {
+    const items = [
+      task({ id: 'o', dueDate: '2026-12-01' }),
+      task({ id: 't', dueDate: TODAY }),
+      task({ id: 'm', dueDate: '2026-12-13' }),
+      task({ id: 'w', dueDate: '2026-12-18' }),
+      task({ id: 'l', dueDate: '2027-01-30' }),
+      task({ id: 'n' }),
+      task({ id: 'd', completedAt: 1, dueDate: TODAY }),
+    ];
+    expect(items.map((t) => dueBucket(t, TODAY))).toEqual(['overdue', 'today', 'tomorrow', 'week', 'later', 'none', 'done']);
+    const groups = groupByDue([items[5], items[1], items[0]], TODAY);
+    expect(groups.map((g) => g.bucket)).toEqual(['overdue', 'today', 'none']);
   });
 });
