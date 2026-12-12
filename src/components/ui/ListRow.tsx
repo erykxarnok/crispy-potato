@@ -20,10 +20,12 @@ export interface ListRowProps {
   right?: ReactNode;
   destructive?: boolean;
   showChevron?: boolean;
+  /** Puts `right` on its own line below the title (wide controls such as steppers on narrow phones). */
+  stackRight?: boolean;
   accessibilityHint?: string;
 }
 
-export function ListRow({ title, subtitle, icon, pastel, value, onPress, right, destructive, showChevron, accessibilityHint }: ListRowProps) {
+export function ListRow({ title, subtitle, icon, pastel, value, onPress, right, destructive, showChevron, stackRight, accessibilityHint }: ListRowProps) {
   const { colors } = useTheme();
   const tile = destructive
     ? { bg: colors.dangerSoft, ink: colors.danger }
@@ -31,7 +33,7 @@ export function ListRow({ title, subtitle, icon, pastel, value, onPress, right, 
       ? colors.pastel[pastel]
       : { bg: colors.surfaceMuted, ink: colors.text };
   const body = (
-    <View style={styles.row}>
+    <View style={[styles.row, stackRight && styles.rowWrap]}>
       {icon ? (
         <View style={[styles.iconWrap, { backgroundColor: tile.bg }]}>
           <Icon name={icon} size={19} color={tile.ink} />
@@ -52,8 +54,9 @@ export function ListRow({ title, subtitle, icon, pastel, value, onPress, right, 
           {value}
         </Text>
       ) : null}
-      {right}
+      {stackRight ? null : right}
       {showChevron ?? !!onPress ? <Icon name="chevronRight" size={18} color={colors.textTertiary} /> : null}
+      {stackRight && right ? <View style={styles.below}>{right}</View> : null}
     </View>
   );
   if (!onPress) return body;
@@ -148,8 +151,10 @@ export function ListGroup({ children, title, footer }: { children: ReactNode; ti
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 60, paddingHorizontal: space.lg, paddingVertical: space.sm + 2 },
   iconWrap: { width: 38, height: 38, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
+  rowWrap: { flexWrap: 'wrap' },
   text: { flex: 1, gap: 1 },
   title: { fontWeight: '500' },
+  below: { width: '100%', alignItems: 'flex-end' },
   group: { gap: space.sm + 2 },
   groupTitle: { paddingHorizontal: space.xs },
   card: { borderRadius: radius.lg, overflow: 'hidden' },

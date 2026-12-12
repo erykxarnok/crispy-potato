@@ -13,6 +13,8 @@ import { Text } from '../ui/Text';
 import { QUADRANT_DOODLE } from './quadrantArt';
 
 export interface TaskActionSheetProps {
+  visible: boolean;
+  /** The task to act on; kept after closing so the content holds still while the sheet slides out. */
   task: Task | null;
   onClose: () => void;
   onMove: (task: Task, quadrant: Quadrant | null) => void;
@@ -20,10 +22,12 @@ export interface TaskActionSheetProps {
   onToggle: (task: Task) => void;
   onFocus: (task: Task) => void;
   onSchedule: (task: Task) => void;
+  /** A session is in progress: focusing only opens the timer, it never replaces the session. */
+  timerBusy?: boolean;
 }
 
 /** Move a task between quadrants (the accessible alternative to dragging), or act on it. */
-export function TaskActionSheet({ task, onClose, onMove, onEdit, onToggle, onFocus, onSchedule }: TaskActionSheetProps) {
+export function TaskActionSheet({ visible, task, onClose, onMove, onEdit, onToggle, onFocus, onSchedule, timerBusy = false }: TaskActionSheetProps) {
   const { colors } = useTheme();
   const run = (fn: (t: Task) => void) => () => {
     if (!task) return;
@@ -32,7 +36,7 @@ export function TaskActionSheet({ task, onClose, onMove, onEdit, onToggle, onFoc
   };
 
   return (
-    <Sheet visible={task !== null} onClose={onClose} title={task?.title} subtitle="Move to quadrant">
+    <Sheet visible={visible && task !== null} onClose={onClose} title={task?.title} subtitle="Move to quadrant">
       <View style={styles.grid}>
         {QUADRANTS.map((q) => {
           const info = QUADRANT_INFO[q];
@@ -64,7 +68,7 @@ export function TaskActionSheet({ task, onClose, onMove, onEdit, onToggle, onFoc
       </View>
       {task?.quadrant ? <Action icon="inbox" label="Move to Unsorted" onPress={run((t) => onMove(t, null))} /> : null}
       <View style={[styles.divider, { backgroundColor: colors.border }]} />
-      <Action icon="play" label="Start focus" onPress={run(onFocus)} />
+      <Action icon="play" label={timerBusy ? 'Open focus timer' : 'Start focus'} onPress={run(onFocus)} />
       <Action icon="planner" label="Schedule a time block" onPress={run(onSchedule)} />
       <Action icon="check" label={task?.completedAt ? 'Mark as not done' : 'Mark as done'} onPress={run(onToggle)} />
       <Action icon="edit" label="Edit details" onPress={run(onEdit)} />

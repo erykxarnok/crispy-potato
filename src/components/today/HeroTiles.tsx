@@ -68,19 +68,19 @@ export function HeroTiles({ suggestion, timer, onStartFocus, onOpenFocus, onTogg
         accessibilityLabel={`${eyebrow}: ${title}`}
         accessibilityHint={hint}
         style={[styles.tile, { backgroundColor: pink.bg }]}>
-        <Doodle name="faceBold" size={60} />
-        <View style={styles.bottom}>
-          <View style={styles.text}>
-            <Text variant="caption" color={pink.ink} numberOfLines={1}>
-              {eyebrow}
-            </Text>
-            <Text variant="bodyStrong" numberOfLines={2}>
-              {title}
-            </Text>
-          </View>
+        <View style={styles.top}>
+          <Doodle name="faceBold" size={60} />
           <View style={[styles.arrow, { backgroundColor: colors.surface }]}>
             <Icon name={suggestion.kind === 'empty' ? 'plus' : 'arrowRight'} size={18} color={colors.text} strokeWidth={2} />
           </View>
+        </View>
+        <View style={styles.text}>
+          <Text variant="caption" color={pink.ink} numberOfLines={1}>
+            {eyebrow}
+          </Text>
+          <Text variant="bodyStrong" numberOfLines={2}>
+            {title}
+          </Text>
         </View>
       </PressableScale>
 
@@ -90,14 +90,8 @@ export function HeroTiles({ suggestion, timer, onStartFocus, onOpenFocus, onTogg
         accessibilityLabel={active ? `${PHASE_LABELS[timer.phase]} ${timer.status === 'running' ? 'running' : 'paused'}` : 'Focus timer'}
         accessibilityHint="Opens the focus timer"
         style={[styles.tile, { backgroundColor: colors.hero.bg }]}>
-        <Doodle name="faceCalm" size={60} />
-        <View style={styles.bottom}>
-          <View style={styles.text}>
-            <Text variant="caption" color={colors.hero.fg} style={styles.dim} numberOfLines={1}>
-              {active ? `${PHASE_LABELS[timer.phase]}${timer.status === 'paused' ? ' · paused' : ''}` : 'Focus'}
-            </Text>
-            <Countdown timer={timer} color={colors.hero.fg} />
-          </View>
+        <View style={styles.top}>
+          <Doodle name="faceCalm" size={60} />
           <PressableScale
             onPress={active ? onToggleTimer : () => onStartFocus(suggestion.kind === 'task' ? suggestion.task.id : null)}
             hitSlop={8}
@@ -106,6 +100,12 @@ export function HeroTiles({ suggestion, timer, onStartFocus, onOpenFocus, onTogg
             style={[styles.arrow, { backgroundColor: colors.hero.soft }]}>
             <Icon name={timer.status === 'running' ? 'pause' : 'play'} size={17} color={colors.hero.fg} />
           </PressableScale>
+        </View>
+        <View style={styles.text}>
+          <Text variant="caption" color={colors.hero.fg} style={styles.dim} numberOfLines={1}>
+            {active ? `${PHASE_LABELS[timer.phase]}${timer.status === 'paused' ? ' · paused' : ''}` : 'Focus'}
+          </Text>
+          <Countdown timer={timer} color={colors.hero.fg} />
         </View>
       </PressableScale>
     </View>
@@ -125,8 +125,9 @@ function Countdown({ timer, color }: { timer: TimerState; color: string }) {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: space.md },
   tile: { flex: 1, minHeight: 176, borderRadius: radius.xl - 2, padding: space.lg, justifyContent: 'space-between' },
-  bottom: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm },
-  text: { flex: 1, gap: 2 },
+  // The action sits beside the doodle so the text below gets the tile's full width.
+  top: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: space.sm },
+  text: { gap: 2 },
   arrow: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   dim: { opacity: 0.8 },
   countdown: { fontVariant: ['tabular-nums'], fontWeight: '500' },

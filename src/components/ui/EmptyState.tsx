@@ -5,6 +5,7 @@ import { space } from '@/theme/tokens';
 
 import { Button } from './Button';
 import { Doodle, type DoodleName } from './Doodle';
+import type { IconName } from './Icon';
 import { Text } from './Text';
 
 export interface EmptyStateProps {
@@ -13,10 +14,12 @@ export interface EmptyStateProps {
   message: string;
   actionLabel?: string;
   onAction?: () => void;
+  /** Icon on the action button (defaults to plus, for "add" actions). */
+  actionIcon?: IconName;
   compact?: boolean;
 }
 
-export function EmptyState({ doodle, title, message, actionLabel, onAction, compact }: EmptyStateProps) {
+export function EmptyState({ doodle, title, message, actionLabel, onAction, actionIcon = 'plus', compact }: EmptyStateProps) {
   const { colors } = useTheme();
   return (
     <View style={[styles.root, compact && styles.compact]}>
@@ -34,7 +37,7 @@ export function EmptyState({ doodle, title, message, actionLabel, onAction, comp
           {message}
         </Text>
       </View>
-      {actionLabel && onAction ? <Button label={actionLabel} onPress={onAction} size="sm" variant="soft" icon="plus" /> : null}
+      {actionLabel && onAction ? <Button label={actionLabel} onPress={onAction} size="sm" variant="soft" icon={actionIcon} /> : null}
     </View>
   );
 }

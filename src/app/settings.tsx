@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { AppState, Linking, Platform, StyleSheet, View } from 'react-native';
+import { AppState, Linking, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -75,7 +75,7 @@ function ProfileCard({ name, onSave }: { name: string; onSave: (name: string) =>
   }
   const commit = () => {
     const clean = normalizeUserName(draft);
-    setDraft(clean);
+    if (clean !== draft) setDraft(clean);
     if (clean !== name) onSave(clean);
   };
   return (
@@ -119,6 +119,8 @@ export default function SettingsScreen() {
   const settings = useSettings();
   const [permission, recheckPermission] = usePermissionState();
   const [busy, setBusy] = useState<'export' | 'reset' | null>(null);
+  // On narrow phones (320 pt) the steppers move under their labels instead of squeezing them.
+  const compact = useWindowDimensions().width < 360;
 
   const update = async (patch: Partial<Settings>) => {
     try {
@@ -198,6 +200,7 @@ export default function SettingsScreen() {
           icon="focus"
           pastel="pink"
           showChevron={false}
+          stackRight={compact}
           right={<Stepper label="Focus length" value={settings.focusMinutes} {...SETTING_LIMITS.focusMinutes} step={5} format={minutes} onChange={(v) => void update({ focusMinutes: v })} />}
         />
         <ListRow
@@ -205,6 +208,7 @@ export default function SettingsScreen() {
           icon="coffee"
           pastel="mint"
           showChevron={false}
+          stackRight={compact}
           right={<Stepper label="Short break length" value={settings.shortBreakMinutes} {...SETTING_LIMITS.shortBreakMinutes} format={minutes} onChange={(v) => void update({ shortBreakMinutes: v })} />}
         />
         <ListRow
@@ -212,6 +216,7 @@ export default function SettingsScreen() {
           icon="coffee"
           pastel="sky"
           showChevron={false}
+          stackRight={compact}
           right={<Stepper label="Long break length" value={settings.longBreakMinutes} {...SETTING_LIMITS.longBreakMinutes} step={5} format={minutes} onChange={(v) => void update({ longBreakMinutes: v })} />}
         />
         <ListRow
@@ -219,6 +224,7 @@ export default function SettingsScreen() {
           icon="reset"
           pastel="lavender"
           showChevron={false}
+          stackRight={compact}
           right={
             <Stepper
               label="Focus sessions before a long break"
@@ -237,6 +243,7 @@ export default function SettingsScreen() {
           icon="today"
           pastel="peach"
           showChevron={false}
+          stackRight={compact}
           right={<Stepper label="Day starts at" value={settings.dayStartHour} {...SETTING_LIMITS.dayStartHour} format={(h) => formatHourLabel(h)} onChange={(v) => void update({ dayStartHour: v })} />}
         />
         <ListRow
@@ -244,6 +251,7 @@ export default function SettingsScreen() {
           icon="moon"
           pastel="lavender"
           showChevron={false}
+          stackRight={compact}
           right={<Stepper label="Day ends at" value={settings.dayEndHour} {...SETTING_LIMITS.dayEndHour} format={(h) => (h === 24 ? 'Midnight' : formatHourLabel(h))} onChange={(v) => void update({ dayEndHour: v })} />}
         />
         <View style={[styles.padded, styles.inline]}>
@@ -303,6 +311,7 @@ export default function SettingsScreen() {
             icon="clock"
             pastel="lime"
             showChevron={false}
+            stackRight={compact}
             right={
               <Stepper
                 label="Minutes before a block"

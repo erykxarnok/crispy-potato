@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import type { FocusedTask } from '@/domain/insights';
 import { formatDuration } from '@/lib/dates';
@@ -16,15 +16,28 @@ const LOOKS: readonly { pastel: PastelName; doodle: DoodleName }[] = [
   { pastel: 'mint', doodle: 'agave' },
 ];
 
-/** Up to three pastel tiles for the tasks with the most focus time; tapping one opens the task. */
+/**
+ * Up to three pastel tiles for the tasks with the most focus time; tapping one opens the task.
+ * On narrow phones (320 pt) three columns are too thin for a word like "Onboarding", so the tiles
+ * become full-width rows.
+ */
 export function FocusedTaskTiles({ tasks, onOpen }: { tasks: readonly FocusedTask[]; onOpen: (taskId: string) => void }) {
   const { colors } = useTheme();
+  const compact = useWindowDimensions().width < 360;
   return (
-    <View style={styles.row}>
+    <View style={compact ? styles.list : styles.row}>
       {LOOKS.map((look, i) => {
         const task = tasks[i];
-        if (!task) return <View key={`spacer-${i}`} style={styles.tile} />;
+        if (!task) return compact ? null : <View key={`spacer-${i}`} style={styles.tile} />;
         const tile = colors.pastel[look.pastel];
+        const meta = (
+          <View style={styles.meta}>
+            <Icon name="clock" size={13} color={tile.ink} />
+            <Text variant="caption" color={tile.ink} style={styles.tabular}>
+              {formatDuration(task.minutes)}
+            </Text>
+          </View>
+        );
         return (
           <PressableScale
             key={task.taskId}
@@ -32,19 +45,28 @@ export function FocusedTaskTiles({ tasks, onOpen }: { tasks: readonly FocusedTas
             accessibilityRole="button"
             accessibilityLabel={`${task.title}: ${formatDuration(task.minutes)} of focus in ${task.sessions} ${task.sessions === 1 ? 'session' : 'sessions'}`}
             accessibilityHint="Opens the task"
-            style={[styles.tile, styles.filled, { backgroundColor: tile.bg }]}>
-            <Text variant="subhead" color={tile.ink} numberOfLines={3}>
-              {task.title}
-            </Text>
-            <View style={styles.meta}>
-              <Icon name="clock" size={13} color={tile.ink} />
-              <Text variant="caption" color={tile.ink} style={styles.tabular}>
-                {formatDuration(task.minutes)}
-              </Text>
-            </View>
-            <View style={styles.art} pointerEvents="none">
-              <Doodle name={look.doodle} size={42} />
-            </View>
+            style={[compact ? styles.rowTile : [styles.tile, styles.filled], { backgroundColor: tile.bg }]}>
+            {compact ? (
+              <>
+                <Doodle name={look.doodle} size={36} />
+                <View style={styles.rowText}>
+                  <Text variant="subhead" color={tile.ink} numberOfLines={2}>
+                    {task.title}
+                  </Text>
+                  {meta}
+                </View>
+              </>
+            ) : (
+              <>
+                <Text variant="subhead" color={tile.ink} numberOfLines={3}>
+                  {task.title}
+                </Text>
+                {meta}
+                <View style={styles.art} pointerEvents="none">
+                  <Doodle name={look.doodle} size={42} />
+                </View>
+              </>
+            )}
           </PressableScale>
         );
       })}
@@ -59,4 +81,7 @@ const styles = StyleSheet.create({
   meta: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   tabular: { fontVariant: ['tabular-nums'] },
   art: { position: 'absolute', right: 8, bottom: 6 },
+  list: { gap: space.sm },
+  rowTile: { flexDirection: 'row', alignItems: 'center', gap: space.md, borderRadius: 22, paddingVertical: space.sm + 2, paddingHorizontal: space.md },
+  rowText: { flex: 1, gap: 2 },
 });

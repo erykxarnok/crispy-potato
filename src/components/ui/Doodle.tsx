@@ -101,8 +101,9 @@ const draw: Record<DoodleName, (ink: string, mood: DoodleProps['mood']) => React
   starburst: (ink) => (
     <>
       <Ellipse cx={32} cy={59} rx={13} ry={2.4} fill={ink} opacity={0.1} />
-      <Polygon points={STAR} fill="#0E4D5E" stroke={ink} strokeWidth={1.6} strokeLinejoin="round" />
-      <Circle cx={32} cy={33} r={4} fill="#1F6E80" />
+      {/* Mid teal: at least 3:1 against light and dark cards and pastel tiles. */}
+      <Polygon points={STAR} fill="#2A8CA3" stroke={ink} strokeWidth={1.6} strokeLinejoin="round" />
+      <Circle cx={32} cy={33} r={4} fill="#A9E0EB" />
     </>
   ),
   agave: (ink) => (

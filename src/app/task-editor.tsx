@@ -24,7 +24,7 @@ import { isQuadrant, type Quadrant } from '@/domain/quadrants';
 import { validateTaskInput, type Priority, type Task, type TaskInputErrors } from '@/domain/tasks';
 import { useFocusLauncher } from '@/hooks/useFocusLauncher';
 import { confirmAction } from '@/lib/confirm';
-import { formatClock, formatDuration, formatRelativeDay, isDayKey, minutesToTime, parseTime, type DayKey } from '@/lib/dates';
+import { formatClock, formatDuration, formatRelativeDay, formatShortDate, isDayKey, minutesToTime, parseTime, toDayKey, type DayKey } from '@/lib/dates';
 import { addTask, editTask, removeTask, toggleTask } from '@/state/actions';
 import { useToday } from '@/state/clock';
 import { useDatabase } from '@/state/database';
@@ -93,6 +93,17 @@ export default function TaskEditorScreen() {
       };
 
   return <TaskForm key={id ?? 'new'} db={db} task={taskQuery.data ?? null} initial={initial} />;
+}
+
+/** "1h 15m focused · Created Thu, Dec 10 · Updated Sat, Dec 12" (Updated only when it is a later day). */
+function historyLine(task: Task, today: DayKey, focusMinutes: number): string {
+  const year = Number(today.slice(0, 4));
+  const created = formatShortDate(toDayKey(task.createdAt), year);
+  const updated = formatShortDate(toDayKey(task.updatedAt), year);
+  const parts = [`Created ${created}`];
+  if (updated !== created) parts.push(`Updated ${updated}`);
+  if (focusMinutes > 0) parts.unshift(`${formatDuration(focusMinutes)} focused`);
+  return parts.join(' · ');
 }
 
 function ModalShell({ children }: { children: ReactNode }) {
@@ -311,8 +322,7 @@ function TaskForm({ db, task, initial }: { db: ReturnType<typeof useDatabase>; t
               />
               <Button label="Delete task" icon="trash" variant="danger" onPress={remove} />
               <Text variant="caption" tone="tertiary" align="center">
-                {focusMinutes > 0 ? `${formatDuration(focusMinutes)} focused · ` : ''}Created{' '}
-                {new Date(task.createdAt).toLocaleDateString()} · Updated {new Date(task.updatedAt).toLocaleDateString()}
+                {historyLine(task, today, focusMinutes)}
               </Text>
             </View>
           ) : null}

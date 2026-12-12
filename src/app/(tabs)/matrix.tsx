@@ -22,6 +22,7 @@ import { moveTask, toggleTask } from '@/state/actions';
 import { useToday } from '@/state/clock';
 import { useDatabase } from '@/state/database';
 import { useCategories, useTasks } from '@/state/queries';
+import { useTimerStore } from '@/state/timerStore';
 import { useTheme } from '@/theme/theme';
 import { radius, space } from '@/theme/tokens';
 
@@ -30,13 +31,17 @@ export default function MatrixScreen() {
   const router = useRouter();
   const today = useToday();
   const launchFocus = useFocusLauncher();
+  const timerBusy = useTimerStore((s) => s.state.status !== 'idle');
   const { width } = useWindowDimensions();
   const singleColumn = width < 360;
 
   const tasksQuery = useTasks();
   const categories = useLookup(useCategories().data);
+  // Each sheet keeps its last subject after closing, so its content holds still while it slides out.
   const [actionTask, setActionTask] = useState<Task | null>(null);
-  const [openQuadrant, setOpenQuadrant] = useState<Quadrant | null>(null);
+  const [actionOpen, setActionOpen] = useState(false);
+  const [sheetQuadrant, setSheetQuadrant] = useState<Quadrant>('do');
+  const [quadrantOpen, setQuadrantOpen] = useState(false);
 
   const groups = useMemo(() => {
     const open = rankTasks(tasksQuery.data ?? [], { today });
@@ -52,6 +57,14 @@ export default function MatrixScreen() {
   const addTo = (quadrant: Quadrant) => router.push({ pathname: '/task-editor', params: { quadrant } });
   const onToggle = (task: Task) => void toggleTask(db, task);
   const onMove = (task: Task, quadrant: Quadrant | null) => void moveTask(db, task.id, quadrant);
+  const openActions = (task: Task) => {
+    setActionTask(task);
+    setActionOpen(true);
+  };
+  const openQuadrant = (quadrant: Quadrant) => {
+    setSheetQuadrant(quadrant);
+    setQuadrantOpen(true);
+  };
 
   const card = (q: Quadrant) => (
     <QuadrantCard
@@ -60,9 +73,9 @@ export default function MatrixScreen() {
       quadrant={q}
       tasks={groups.byQuadrant[q]}
       limit={singleColumn ? 5 : 4}
-      onOpen={() => setOpenQuadrant(q)}
+      onOpen={() => openQuadrant(q)}
       onAdd={() => addTo(q)}
-      onTaskPress={setActionTask}
+      onTaskPress={openActions}
       onToggle={onToggle}
     />
   );
@@ -90,7 +103,7 @@ export default function MatrixScreen() {
       ) : (
         <>
           {groups.unsorted.length > 0 ? (
-            <SortQuiz tasks={groups.unsorted} onSort={onMove} onTaskPress={setActionTask} />
+            <SortQuiz tasks={groups.unsorted} onSort={onMove} onTaskPress={openActions} />
           ) : null}
 
           {groups.total === 0 ? (
@@ -133,30 +146,32 @@ export default function MatrixScreen() {
       )}
 
       <TaskActionSheet
+        visible={actionOpen}
         task={actionTask}
-        onClose={() => setActionTask(null)}
+        onClose={() => setActionOpen(false)}
         onMove={onMove}
         onToggle={onToggle}
         onEdit={(t) => router.push({ pathname: '/task-editor', params: { id: t.id } })}
         onFocus={(t) => void launchFocus(t.id)}
+        timerBusy={timerBusy}
         onSchedule={(t) => router.push({ pathname: '/block-editor', params: { taskId: t.id, date: today } })}
       />
 
       <Sheet
-        visible={openQuadrant !== null}
-        onClose={() => setOpenQuadrant(null)}
-        title={openQuadrant ? `${QUADRANT_INFO[openQuadrant].code} · ${QUADRANT_INFO[openQuadrant].label}` : undefined}
-        subtitle={openQuadrant ? QUADRANT_INFO[openQuadrant].guidance : undefined}>
-        {openQuadrant && groups.byQuadrant[openQuadrant].length > 0 ? (
+        visible={quadrantOpen}
+        onClose={() => setQuadrantOpen(false)}
+        title={`${QUADRANT_INFO[sheetQuadrant].code} · ${QUADRANT_INFO[sheetQuadrant].label}`}
+        subtitle={QUADRANT_INFO[sheetQuadrant].guidance}>
+        {groups.byQuadrant[sheetQuadrant].length > 0 ? (
           <TaskList
-            tasks={groups.byQuadrant[openQuadrant]}
+            tasks={groups.byQuadrant[sheetQuadrant]}
             categories={categories}
             today={today}
             showQuadrant={false}
             onToggle={onToggle}
             onPress={(t) => {
-              setOpenQuadrant(null);
-              setActionTask(t);
+              setQuadrantOpen(false);
+              openActions(t);
             }}
           />
         ) : (
@@ -164,18 +179,15 @@ export default function MatrixScreen() {
             No open tasks in this quadrant.
           </Text>
         )}
-        {openQuadrant ? (
-          <Button
-            label={`Add to ${QUADRANT_INFO[openQuadrant].label}`}
-            icon="plus"
-            variant="soft"
-            onPress={() => {
-              const q = openQuadrant;
-              setOpenQuadrant(null);
-              addTo(q);
-            }}
-          />
-        ) : null}
+        <Button
+          label={`Add to ${QUADRANT_INFO[sheetQuadrant].label}`}
+          icon="plus"
+          variant="soft"
+          onPress={() => {
+            setQuadrantOpen(false);
+            addTo(sheetQuadrant);
+          }}
+        />
       </Sheet>
     </Screen>
   );

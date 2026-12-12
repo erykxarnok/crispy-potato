@@ -18,11 +18,15 @@ export interface NextBlockCardProps {
   live: boolean;
   /** Present when the block can be focused on right now (today). */
   onFocus?: () => void;
+  /** What the timer is doing: a running session is never replaced, so the shortcut only opens it. */
+  timer?: 'idle' | 'this-task' | 'other-task';
   onOpen: () => void;
 }
 
+const FOCUS_LABEL = { idle: 'Start focus', 'this-task': 'Focusing now', 'other-task': 'Open timer' } as const;
+
 /** The next (or first) block of the day with its date, time and a focus shortcut. */
-export function NextBlockCard({ label, date, block, title, live, onFocus, onOpen }: NextBlockCardProps) {
+export function NextBlockCard({ label, date, block, title, live, onFocus, timer = 'idle', onOpen }: NextBlockCardProps) {
   const { colors } = useTheme();
   const lavender = colors.pastel.lavender;
   return (
@@ -58,10 +62,11 @@ export function NextBlockCard({ label, date, block, title, live, onFocus, onOpen
             <PressableScale
               onPress={onFocus}
               activeScale={0.95}
-              accessibilityLabel={`Focus on ${title}`}
+              accessibilityLabel={timer === 'idle' ? `Focus on ${title}` : FOCUS_LABEL[timer]}
+              accessibilityHint={timer === 'idle' ? undefined : 'Opens the focus timer'}
               style={[styles.pill, { backgroundColor: lavender.bg }]}>
               <Text variant="caption" color={lavender.ink} numberOfLines={1} style={styles.pillText}>
-                Start focus
+                {FOCUS_LABEL[timer]}
               </Text>
               <View style={[styles.play, { borderColor: lavender.ink }]}>
                 <Icon name="play" size={10} color={lavender.ink} />

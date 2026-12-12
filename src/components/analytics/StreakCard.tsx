@@ -75,12 +75,13 @@ export function StreakCard({ streak, weekFocusMinutes, dots }: StreakCardProps) 
 
 const styles = StyleSheet.create({
   card: { padding: space.md },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  // The week dots wrap below the text when the card is too narrow for one row (320 pt phones).
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.md },
   tile: { width: 64, height: 64, borderRadius: radius.md + 2, alignItems: 'center', justifyContent: 'center' },
-  text: { flex: 1, minWidth: 0, gap: 4 },
+  text: { flexGrow: 1, flexBasis: 120, minWidth: 0, gap: 4 },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   flex: { flex: 1 },
-  week: { alignItems: 'flex-end', gap: 6 },
+  week: { alignItems: 'flex-start', gap: 6 },
   dots: { flexDirection: 'row', gap: 3 },
   dotCol: { width: 11, alignItems: 'center', gap: 3 },
   dot: { width: 8, height: 8, borderRadius: 4 },

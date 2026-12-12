@@ -189,9 +189,9 @@ export function formatMonthYear(key: DayKey, short = false): string {
   return `${(short ? MONTHS : MONTHS_LONG)[d.getMonth()]} ${d.getFullYear()}`;
 }
 
-/** "December". */
-export function formatMonthName(key: DayKey): string {
-  return MONTHS_LONG[fromDayKey(key).getMonth()];
+/** "December", or "Dec" when `short`. */
+export function formatMonthName(key: DayKey, short = false): string {
+  return (short ? MONTHS : MONTHS_LONG)[fromDayKey(key).getMonth()];
 }
 
 /** The first day of the month that contains the given day. */

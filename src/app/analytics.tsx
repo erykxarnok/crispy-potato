@@ -136,6 +136,7 @@ export default function AnalyticsScreen() {
           title="No activity yet"
           message="Complete a task or finish a focus session and your progress will show up here. Everything is calculated on this device from your own data."
           actionLabel="Start a focus session"
+          actionIcon="play"
           onAction={() => router.navigate('/focus')}
         />
       </Screen>

@@ -21,7 +21,7 @@ export function MonthResultCard({ verdict, monthName }: { verdict: MonthlyVerdic
           {monthName} summary
         </Text>
         <View style={styles.wordWrap}>
-          <Text variant="display" color={colors.text} numberOfLines={1} adjustsFontSizeToFit>
+          <Text variant="display" color={colors.text} numberOfLines={2}>
             {verdict.label}
           </Text>
           <View style={[styles.underline, { backgroundColor: colors.text }]} />

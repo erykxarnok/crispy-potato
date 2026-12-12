@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { DatePickerSheet } from '@/components/pickers/DatePickerSheet';
 import { Timeline, minuteToY, type TimelineBlock } from '@/components/planner/Timeline';
@@ -35,16 +35,21 @@ import { useDatabase } from '@/state/database';
 import { useLiveQuery } from '@/state/liveQuery';
 import { useBlocks, useCategories, useTasks } from '@/state/queries';
 import { useSettings } from '@/state/settingsStore';
+import { useTimerStore } from '@/state/timerStore';
 import { useTheme } from '@/theme/theme';
 import { elevation, radius, space } from '@/theme/tokens';
 
 /** Vertical padding inside the timeline card. */
 const CARD_PAD = space.lg;
+/** Room kept below the focus point (now, or the first block) before the timeline scrolls to it. */
+const VISIBLE_MARGIN = 120;
 
 export default function PlannerScreen() {
   const db = useDatabase();
   const router = useRouter();
   const launchFocus = useFocusLauncher();
+  const timerStatus = useTimerStore((s) => s.state.status);
+  const timerTaskId = useTimerStore((s) => s.state.taskId);
   const { colors, scheme } = useTheme();
   const settings = useSettings();
   const { now, today } = useClock();
@@ -53,6 +58,9 @@ export default function PlannerScreen() {
   const [notice, setNotice] = useState<string | null>(null);
 
   const isToday = date === today;
+  // Narrow phones (320 pt): smaller buttons and a short month so the header row never truncates.
+  const compact = useWindowDimensions().width < 360;
+  const headerButton = compact ? 36 : 40;
   const isPast = date < today;
   const nowMinute = minuteOfDay(now);
 
@@ -103,22 +111,26 @@ export default function PlannerScreen() {
     return rankTasks(tasksQuery.data ?? [], { today }).filter((t) => !scheduled.has(t.id));
   }, [scheduledQuery.data, tasksQuery.data, today]);
 
-  // Scroll the timeline to "now" (today) or to the first block / start of the day once per date.
+  // Once per date, bring "now" (today) or the first block into view. When it is already visible
+  // from the top, stay at the top so the next-block card above the timeline remains on screen.
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const [timelineY, setTimelineY] = useState<number | null>(null);
+  const [viewportHeight, setViewportHeight] = useState<number | null>(null);
   const scrolledFor = useRef<string | null>(null);
   const loaded = blocksQuery.data !== undefined;
   useEffect(() => {
-    if (timelineY === null || !loaded || scrolledFor.current === date) return;
+    if (timelineY === null || viewportHeight === null || !loaded || scrolledFor.current === date) return;
     scrolledFor.current = date;
-    const target = isToday
-      ? Math.max(range.startMinute, nowMinute - 60)
+    const focusMinute = isToday
+      ? nowMinute
       : blocks.length > 0
-        ? Math.min(...blocks.map((b) => b.startMinute)) - 30
+        ? Math.min(...blocks.map((b) => b.startMinute))
         : settings.dayStartHour * 60;
-    const y = timelineY + CARD_PAD + minuteToY(Math.max(range.startMinute, target), range.startMinute) - space.md;
+    const yOf = (minute: number) => timelineY + CARD_PAD + minuteToY(Math.max(range.startMinute, minute), range.startMinute);
+    const visibleFromTop = yOf(focusMinute) + VISIBLE_MARGIN <= viewportHeight;
+    const y = visibleFromTop ? 0 : yOf(focusMinute - (isToday ? 60 : 30)) - space.md;
     scrollRef.current?.scrollTo({ y: Math.max(0, y), animated: false });
-  }, [timelineY, loaded, date, isToday, nowMinute, blocks, range.startMinute, settings.dayStartHour]);
+  }, [timelineY, viewportHeight, loaded, date, isToday, nowMinute, blocks, range.startMinute, settings.dayStartHour]);
 
   const goTo = (day: DayKey) => {
     setNotice(null);
@@ -168,7 +180,7 @@ export default function PlannerScreen() {
           </Text>
           <View style={styles.monthRow}>
             <Text variant="title1" accessibilityRole="header" numberOfLines={1} style={styles.shrink}>
-              {date.slice(0, 4) === today.slice(0, 4) ? formatMonthName(date) : formatMonthYear(date, true)}
+              {date.slice(0, 4) === today.slice(0, 4) ? formatMonthName(date, compact) : formatMonthYear(date, true)}
             </Text>
             <Icon name="chevronDown" size={18} color={colors.textTertiary} strokeWidth={2.2} />
           </View>
@@ -176,16 +188,16 @@ export default function PlannerScreen() {
         {!isToday ? (
           <PressableScale
             onPress={() => goTo(today)}
-            style={[styles.todayPill, { backgroundColor: colors.selected.bg }]}
+            style={[styles.todayPill, compact && styles.todayPillCompact, { backgroundColor: colors.selected.bg }]}
             accessibilityLabel="Go to today">
             <Text variant="subhead" color={colors.selected.ink}>
               Today
             </Text>
           </PressableScale>
         ) : null}
-        <IconButton icon="chevronLeft" variant="circle" size={40} iconSize={18} accessibilityLabel="Previous day" onPress={() => goTo(addDays(date, -1))} />
-        <IconButton icon="chevronRight" variant="circle" size={40} iconSize={18} accessibilityLabel="Next day" onPress={() => goTo(addDays(date, 1))} />
-        <IconButton icon="plus" variant="pink" size={40} iconSize={19} accessibilityLabel="New time block" onPress={newBlockSuggested} />
+        <IconButton icon="chevronLeft" variant="circle" size={headerButton} iconSize={18} accessibilityLabel="Previous day" onPress={() => goTo(addDays(date, -1))} />
+        <IconButton icon="chevronRight" variant="circle" size={headerButton} iconSize={18} accessibilityLabel="Next day" onPress={() => goTo(addDays(date, 1))} />
+        <IconButton icon="plus" variant="pink" size={headerButton} iconSize={19} accessibilityLabel="New time block" onPress={newBlockSuggested} />
       </View>
 
       <WeekStrip selected={date} today={today} weekStartsOn={settings.weekStartsOn} busy={weekQuery.data ?? new Set()} onSelect={goTo} />
@@ -229,7 +241,12 @@ export default function PlannerScreen() {
   );
 
   return (
-    <Screen withTabBar header={header} scrollRef={scrollRef} contentStyle={styles.content}>
+    <Screen
+      withTabBar
+      header={header}
+      scrollRef={scrollRef}
+      scrollProps={{ onLayout: (e) => setViewportHeight(e.nativeEvent.layout.height) }}
+      contentStyle={styles.content}>
       {nextBlock && !isPast ? (
         <NextBlockCard
           label={isToday ? 'Next block' : 'First block'}
@@ -238,6 +255,7 @@ export default function PlannerScreen() {
           title={blockTitle(nextBlock, tasks)}
           live={isToday && nextBlock.startMinute <= nowMinute}
           onFocus={isToday ? () => void launchFocus(nextBlock.taskId) : undefined}
+          timer={timerStatus === 'idle' ? 'idle' : timerTaskId !== null && timerTaskId === nextBlock.taskId ? 'this-task' : 'other-task'}
           onOpen={() => openBlock(nextBlock)}
         />
       ) : null}
@@ -295,6 +313,7 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   flex: { flex: 1 },
   todayPill: { paddingHorizontal: space.md, paddingVertical: space.xs + 2, borderRadius: radius.pill, marginRight: space.xs },
+  todayPillCompact: { paddingHorizontal: space.sm + 2, marginRight: 0 },
   summary: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   summaryText: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.xs + 2 },
   conflict: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: space.sm, paddingVertical: 2, borderRadius: radius.pill },

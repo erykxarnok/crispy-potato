@@ -107,9 +107,11 @@ export function ColumnChart({ data, format, shortFormat = format, unit, defaultI
                 accessibilityState={{ selected: isSelected }}
                 accessibilityLabel={`${d.longLabel}: ${d.valueLabel ?? `${format(d.value)} ${unit}`}`}>
                 {isSelected && d.value > 0 && d.valueLabel === undefined ? (
-                  <Text variant="caption" style={[styles.barLabel, { bottom: h + 4 }]} numberOfLines={1}>
-                    {shortFormat(d.value)}
-                  </Text>
+                  <View style={[styles.barLabel, { bottom: h + 4 }]}>
+                    <Text variant="caption" style={styles.barLabelText} numberOfLines={1}>
+                      {shortFormat(d.value)}
+                    </Text>
+                  </View>
                 ) : null}
                 <View
                   style={[
@@ -161,12 +163,15 @@ export function ColumnChart({ data, format, shortFormat = format, unit, defaultI
               </View>
             );
           }
+          const edge = i === 0 ? styles.labelStart : i === data.length - 1 ? styles.labelEnd : null;
           return (
             <View key={d.key} style={styles.labelSlot}>
               {d.showLabel !== false ? (
-                <Text variant="caption" tone={isSelected ? 'primary' : 'tertiary'} numberOfLines={1} style={styles.label}>
-                  {d.label}
-                </Text>
+                <View style={[styles.label, edge]}>
+                  <Text variant="caption" tone={isSelected ? 'primary' : 'tertiary'} numberOfLines={1} style={[styles.labelText, edge && styles.labelTextEdge]}>
+                    {d.label}
+                  </Text>
+                </View>
               ) : null}
             </View>
           );
@@ -186,7 +191,10 @@ const styles = StyleSheet.create({
   slot: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', height: '100%' },
   // 4px rounded data-end, square at the baseline.
   bar: { borderTopLeftRadius: 4, borderTopRightRadius: 4 },
-  barLabel: { position: 'absolute', width: 64, textAlign: 'center', fontWeight: '600', fontVariant: ['tabular-nums'] },
+  // Labels can be wider than their column (hour charts): a fixed-width box centred on the column
+  // lets them overflow it, which a one-line Text alone does not do on web.
+  barLabel: { position: 'absolute', width: 64, alignItems: 'center' },
+  barLabelText: { textAlign: 'center', fontWeight: '600', fontVariant: ['tabular-nums'] },
   refRow: { position: 'absolute', left: 0, right: 0, height: 18, flexDirection: 'row', alignItems: 'center' },
   refTag: { height: 18, paddingHorizontal: 7, borderRadius: radius.xs - 3, justifyContent: 'center' },
   refText: { fontSize: 11, lineHeight: 14, fontWeight: '600', fontVariant: ['tabular-nums'] },
@@ -205,7 +213,11 @@ const styles = StyleSheet.create({
   pillSlot: { flex: 1, paddingHorizontal: 2 },
   pill: { height: 26, paddingHorizontal: 2, borderRadius: radius.pill, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   pillText: { fontSize: 11 },
-  // Labels may be wider than their column (hour charts): centre them on the column and let them overflow.
   labelSlot: { flex: 1, alignItems: 'center', overflow: 'visible' },
-  label: { position: 'absolute', width: 56, fontSize: 11, textAlign: 'center' },
+  label: { position: 'absolute', width: 56, alignItems: 'center' },
+  // The first and last labels stay inside the chart instead of centring past its edges.
+  labelStart: { left: 0, alignItems: 'flex-start' },
+  labelEnd: { right: 0, alignItems: 'flex-end' },
+  labelText: { fontSize: 11, textAlign: 'center' },
+  labelTextEdge: { textAlign: 'auto' },
 });

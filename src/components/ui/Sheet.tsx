@@ -22,30 +22,28 @@ export function Sheet({ visible, onClose, title, subtitle, children }: SheetProp
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
-  const [mounted, setMounted] = useState(visible);
-  const [prevVisible, setPrevVisible] = useState(visible);
+  // True from opening until the closing animation ends, so the panel can slide out before unmounting.
+  const [open, setOpen] = useState(visible);
   const progress = useSharedValue(0);
 
-  // Mount immediately when opening; unmount only after the closing animation finishes.
-  if (visible !== prevVisible) {
-    setPrevVisible(visible);
-    if (visible) setMounted(true);
-  }
+  if (visible && !open) setOpen(true);
 
   useEffect(() => {
     if (visible) {
       progress.value = withTiming(1, { duration: 260, easing: Easing.out(Easing.cubic) });
-    } else {
+    } else if (open) {
+      // Only after a real open: a redundant setOpen(false) left queued from mount can make React
+      // drop the render-time setOpen(true) above, and the sheet would never appear.
       progress.value = withTiming(0, { duration: 200, easing: Easing.in(Easing.cubic) }, (finished) => {
-        if (finished) scheduleOnRN(setMounted, false);
+        if (finished) scheduleOnRN(setOpen, false);
       });
     }
-  }, [visible, progress]);
+  }, [visible, open, progress]);
 
   const backdrop = useAnimatedStyle(() => ({ opacity: progress.value }));
   const panel = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - progress.value) * 420 }] }));
 
-  if (!mounted) return null;
+  if (!visible && !open) return null;
   return (
     <Modal transparent visible animationType="none" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlay }, backdrop]}>
