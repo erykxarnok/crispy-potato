@@ -160,7 +160,15 @@ export const useTimerStore = create<TimerStore>((set, get) => {
       queue.run(async () => {
         const { state, notificationId } = get();
         if (state.taskId === taskId) return;
-        await commit(engine.setTask(state, taskId), notificationId);
+        const next = engine.setTask(state, taskId);
+        if (next.status !== 'running') {
+          await commit(next, notificationId);
+          return;
+        }
+        // Keep the end-of-session notification in sync with the task it names.
+        set({ state: next });
+        await cancelNotification(notificationId);
+        await commit(next, await scheduleFor(next));
       }),
 
     reconcile: async (source) =>
