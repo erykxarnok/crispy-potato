@@ -1,11 +1,13 @@
 import {
   buildDailyStats,
   currentStreak,
+  dueCompletionByDay,
   focusCompletionRate,
   focusMinutesOf,
   hasEnoughData,
   peakFocusHour,
   percentChange,
+  overallDueCompletion,
   pomodorosOf,
   summarize,
   weekWindow,
@@ -79,5 +81,25 @@ describe('analytics', () => {
       previousEnd: '2026-12-05',
     });
     expect(weekWindow('2026-12-12', 0).start).toBe('2026-12-06');
+  });
+});
+
+describe('due-date completion rate', () => {
+  const tasks = [
+    { dueDate: '2026-12-10', completedAt: 1 },
+    { dueDate: '2026-12-10', completedAt: null },
+    { dueDate: '2026-12-11', completedAt: 5 },
+    { dueDate: null, completedAt: 5 },
+    { dueDate: '2026-11-01', completedAt: null },
+  ];
+  it('computes the share done per day and leaves empty days without a rate', () => {
+    const rows = dueCompletionByDay(tasks, '2026-12-10', '2026-12-12');
+    expect(rows.map((r) => [r.day, r.due, r.done, r.rate])).toEqual([
+      ['2026-12-10', 2, 1, 0.5],
+      ['2026-12-11', 1, 1, 1],
+      ['2026-12-12', 0, 0, null],
+    ]);
+    expect(overallDueCompletion(rows)).toBeCloseTo(2 / 3);
+    expect(overallDueCompletion(rows.slice(2))).toBeNull();
   });
 });

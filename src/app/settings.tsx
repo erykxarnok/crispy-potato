@@ -1,0 +1,296 @@
+import Constants from 'expo-constants';
+import { useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { AppState, Linking, Platform, StyleSheet, View } from 'react-native';
+
+import { Button } from '@/components/ui/Button';
+import { ListGroup, ListRow, ToggleRow } from '@/components/ui/ListRow';
+import { Screen } from '@/components/ui/Screen';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { StackHeader } from '@/components/ui/StackHeader';
+import { Stepper } from '@/components/ui/Stepper';
+import { Text } from '@/components/ui/Text';
+import { Wordmark } from '@/components/ui/Wordmark';
+import { resetAllData } from '@/data/backupRepo';
+import { DEFAULT_SETTINGS, SETTING_LIMITS, type Settings, type ThemeMode } from '@/domain/settings';
+import { confirmAction, showMessage } from '@/lib/confirm';
+import { formatHourLabel } from '@/lib/dates';
+import { exportData } from '@/services/backup';
+import {
+  cancelAllNotifications,
+  ensureNotificationPermission,
+  getPermissionState,
+  syncBlockReminders,
+  type PermissionState,
+} from '@/services/notifications';
+import { useDatabase } from '@/state/database';
+import { invalidate } from '@/state/liveQuery';
+import { useSettings, useSettingsStore } from '@/state/settingsStore';
+import { useTimerStore } from '@/state/timerStore';
+import { useTheme } from '@/theme/theme';
+import { radius, space } from '@/theme/tokens';
+
+const THEME_OPTIONS = [
+  { value: 'system', label: 'System' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+] as const;
+
+const WEEK_OPTIONS = [
+  { value: 1, label: 'Monday' },
+  { value: 0, label: 'Sunday' },
+] as const;
+
+const minutes = (n: number) => `${n} min`;
+
+function usePermissionState(): [PermissionState | null, () => void] {
+  const [state, setState] = useState<PermissionState | null>(null);
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    const load = () => getPermissionState().then((s) => alive && setState(s));
+    load();
+    // Re-check when returning from the system settings app.
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && load());
+    return () => {
+      alive = false;
+      sub.remove();
+    };
+  }, [version]);
+  return [state, () => setVersion((v) => v + 1)];
+}
+
+export default function SettingsScreen() {
+  const db = useDatabase();
+  const router = useRouter();
+  const { colors } = useTheme();
+  const settings = useSettings();
+  const [permission, recheckPermission] = usePermissionState();
+  const [busy, setBusy] = useState<'export' | 'reset' | null>(null);
+
+  const update = async (patch: Partial<Settings>) => {
+    try {
+      await useSettingsStore.getState().update(db, patch);
+    } catch {
+      showMessage('Could not save', 'Your change was not saved. Please try again.');
+      return;
+    }
+    if ('blockReminders' in patch || 'blockReminderLeadMinutes' in patch) void syncBlockReminders(db);
+    if ('timerNotifications' in patch) void useTimerStore.getState().refreshNotification();
+  };
+
+  const allowNotifications = async () => {
+    await ensureNotificationPermission();
+    recheckPermission();
+    void syncBlockReminders(db);
+    void useTimerStore.getState().refreshNotification();
+  };
+
+  const onExport = async () => {
+    setBusy('export');
+    try {
+      const result = await exportData(db);
+      if (result === 'saved') showMessage('Export saved', 'Sharing is not available, so the file was saved in the app’s documents folder.');
+    } catch {
+      showMessage('Export failed', 'Your data could not be exported. Please try again.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const onReset = async () => {
+    const ok = await confirmAction({
+      title: 'Reset all data?',
+      message: 'This permanently deletes every task, time block, focus session and setting on this device. Export your data first if you want a copy.',
+      confirmLabel: 'Delete everything',
+      destructive: true,
+    });
+    if (!ok) return;
+    setBusy('reset');
+    try {
+      await resetAllData(db);
+      await cancelAllNotifications();
+      useSettingsStore.getState().hydrate({ ...DEFAULT_SETTINGS });
+      await useTimerStore.getState().resetStore();
+      invalidate('tasks', 'categories', 'blocks', 'sessions', 'settings');
+      router.dismissTo('/');
+    } catch {
+      showMessage('Reset failed', 'Nothing was deleted. Please try again.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const notificationsBlocked = permission === 'denied';
+  const notificationsUnsupported = permission === 'unsupported';
+  const version = Constants.expoConfig?.version ?? '1.0.0';
+
+  return (
+    <Screen safeTop={false} header={<StackHeader title="Settings" />}>
+      <ListGroup title="Appearance">
+        <View style={styles.padded}>
+          <SegmentedControl
+            accessibilityLabel="Theme"
+            options={THEME_OPTIONS}
+            value={settings.themeMode}
+            onChange={(v) => void update({ themeMode: v as ThemeMode })}
+          />
+        </View>
+      </ListGroup>
+
+      <ListGroup title="Focus timer" footer="New lengths apply to the next session; a session in progress keeps its length.">
+        <ListRow
+          title="Focus"
+          icon="focus"
+          showChevron={false}
+          right={<Stepper label="Focus length" value={settings.focusMinutes} {...SETTING_LIMITS.focusMinutes} step={5} format={minutes} onChange={(v) => void update({ focusMinutes: v })} />}
+        />
+        <ListRow
+          title="Short break"
+          icon="coffee"
+          showChevron={false}
+          right={<Stepper label="Short break length" value={settings.shortBreakMinutes} {...SETTING_LIMITS.shortBreakMinutes} format={minutes} onChange={(v) => void update({ shortBreakMinutes: v })} />}
+        />
+        <ListRow
+          title="Long break"
+          icon="coffee"
+          showChevron={false}
+          right={<Stepper label="Long break length" value={settings.longBreakMinutes} {...SETTING_LIMITS.longBreakMinutes} step={5} format={minutes} onChange={(v) => void update({ longBreakMinutes: v })} />}
+        />
+        <ListRow
+          title="Long break after"
+          icon="reset"
+          showChevron={false}
+          right={
+            <Stepper
+              label="Focus sessions before a long break"
+              value={settings.longBreakInterval}
+              {...SETTING_LIMITS.longBreakInterval}
+              format={(n) => `${n} sessions`}
+              onChange={(v) => void update({ longBreakInterval: v })}
+            />
+          }
+        />
+      </ListGroup>
+
+      <ListGroup title="Planner" footer="The planner timeline shows these hours; blocks outside them still appear.">
+        <ListRow
+          title="Day starts"
+          icon="today"
+          showChevron={false}
+          right={<Stepper label="Day starts at" value={settings.dayStartHour} {...SETTING_LIMITS.dayStartHour} format={(h) => formatHourLabel(h)} onChange={(v) => void update({ dayStartHour: v })} />}
+        />
+        <ListRow
+          title="Day ends"
+          icon="moon"
+          showChevron={false}
+          right={<Stepper label="Day ends at" value={settings.dayEndHour} {...SETTING_LIMITS.dayEndHour} format={(h) => (h === 24 ? 'Midnight' : formatHourLabel(h))} onChange={(v) => void update({ dayEndHour: v })} />}
+        />
+        <View style={[styles.padded, styles.inline]}>
+          <Text variant="callout" style={styles.flex}>
+            Week starts on
+          </Text>
+          <View style={styles.weekControl}>
+            <SegmentedControl accessibilityLabel="Week starts on" options={WEEK_OPTIONS} value={settings.weekStartsOn} onChange={(v) => void update({ weekStartsOn: v as 0 | 1 })} />
+          </View>
+        </View>
+      </ListGroup>
+
+      <ListGroup
+        title="Notifications"
+        footer={
+          notificationsUnsupported
+            ? 'Notifications are not available on this device.'
+            : 'Alerts are scheduled on your device, so they arrive even when doFirst is closed.'
+        }>
+        {notificationsBlocked ? (
+          <View style={[styles.notice, { backgroundColor: colors.warningSoft }]}>
+            <Text variant="subhead" tone="warning">
+              Notifications are turned off for doFirst
+            </Text>
+            <Text variant="footnote" tone="secondary">
+              Turn them on in system settings to get timer alerts and block reminders.
+            </Text>
+            {Platform.OS !== 'web' ? <Button label="Open system settings" size="sm" variant="secondary" onPress={() => void Linking.openSettings()} /> : null}
+          </View>
+        ) : null}
+        {permission === 'undetermined' ? (
+          <View style={styles.padded}>
+            <Button label="Allow notifications" icon="bell" variant="secondary" onPress={() => void allowNotifications()} />
+          </View>
+        ) : null}
+        <ToggleRow
+          title="Timer alerts"
+          subtitle="When a focus session or break ends"
+          icon="bell"
+          value={settings.timerNotifications}
+          disabled={notificationsUnsupported}
+          onValueChange={(v) => void update({ timerNotifications: v })}
+        />
+        <ToggleRow
+          title="Block reminders"
+          subtitle="Before a planned time block starts"
+          icon="planner"
+          value={settings.blockReminders}
+          disabled={notificationsUnsupported}
+          onValueChange={(v) => void update({ blockReminders: v })}
+        />
+        {settings.blockReminders ? (
+          <ListRow
+            title="Remind me"
+            icon="clock"
+            showChevron={false}
+            right={
+              <Stepper
+                label="Minutes before a block"
+                value={settings.blockReminderLeadMinutes}
+                {...SETTING_LIMITS.blockReminderLeadMinutes}
+                step={5}
+                format={(n) => (n === 0 ? 'At start' : `${n} min before`)}
+                onChange={(v) => void update({ blockReminderLeadMinutes: v })}
+              />
+            }
+          />
+        ) : null}
+      </ListGroup>
+
+      <ListGroup title="General" footer={Platform.OS === 'web' ? 'Haptic feedback is only available on phones.' : undefined}>
+        <ToggleRow title="Haptic feedback" icon="bolt" value={settings.hapticsEnabled} disabled={Platform.OS === 'web'} onValueChange={(v) => void update({ hapticsEnabled: v })} />
+        <ListRow title="Categories" icon="tag" onPress={() => router.push('/categories')} />
+        <ListRow title="Insights" icon="chart" onPress={() => router.push('/analytics')} />
+      </ListGroup>
+
+      <ListGroup title="Your data" footer="doFirst keeps everything on this device. There is no account and nothing is sent anywhere.">
+        <ListRow
+          title={busy === 'export' ? 'Exporting…' : 'Export data'}
+          subtitle="Save a JSON copy of all your data"
+          icon="share"
+          onPress={busy ? undefined : () => void onExport()}
+        />
+        <ListRow
+          title={busy === 'reset' ? 'Deleting…' : 'Reset all data'}
+          subtitle="Delete everything and start fresh"
+          icon="trash"
+          destructive
+          onPress={busy ? undefined : () => void onReset()}
+        />
+      </ListGroup>
+
+      <View style={styles.about} accessible accessibilityLabel={`doFirst version ${version}. Do what matters. First.`}>
+        <Wordmark size={20} />
+        <Text variant="caption" tone="tertiary">
+          Do what matters. First. · Version {version}
+        </Text>
+      </View>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  padded: { padding: space.lg },
+  inline: { flexDirection: 'row', alignItems: 'center', gap: space.md, flexWrap: 'wrap' },
+  flex: { flexGrow: 1 },
+  weekControl: { minWidth: 190, flexGrow: 1 },
+  notice: { margin: space.md, padding: space.md, borderRadius: radius.md, gap: space.xs, alignItems: 'flex-start' },
+  about: { alignItems: 'center', gap: space.xs, paddingVertical: space.lg },
+});

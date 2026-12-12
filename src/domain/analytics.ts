@@ -146,3 +146,42 @@ export function peakFocusHour(sessions: readonly FocusSession[]): number | null 
 export function hasEnoughData(stats: readonly DayStats[]): boolean {
   return stats.some((d) => d.tasksCompleted > 0 || d.focusMinutes > 0);
 }
+
+export interface DueCompletion {
+  day: DayKey;
+  /** Tasks due that day. */
+  due: number;
+  /** Of those, how many are done. */
+  done: number;
+  /** done / due, or null when nothing was due. */
+  rate: number | null;
+}
+
+/**
+ * Daily completion rate: of the tasks due on each day, the share that is completed. Days with
+ * nothing due have no rate (rather than a misleading 0% or 100%).
+ */
+export function dueCompletionByDay(
+  tasks: readonly { dueDate: DayKey | null; completedAt: number | null }[],
+  start: DayKey,
+  end: DayKey,
+): DueCompletion[] {
+  const days = dayRange(start, end);
+  const index = new Map(days.map((d, i) => [d, i]));
+  const rows = days.map((day) => ({ day, due: 0, done: 0, rate: null as number | null }));
+  for (const t of tasks) {
+    if (!t.dueDate) continue;
+    const i = index.get(t.dueDate);
+    if (i === undefined) continue;
+    rows[i].due++;
+    if (t.completedAt !== null) rows[i].done++;
+  }
+  for (const r of rows) r.rate = r.due > 0 ? r.done / r.due : null;
+  return rows;
+}
+
+/** Overall rate across days that had tasks due, or null. */
+export function overallDueCompletion(rows: readonly DueCompletion[]): number | null {
+  const due = rows.reduce((n, r) => n + r.due, 0);
+  return due > 0 ? rows.reduce((n, r) => n + r.done, 0) / due : null;
+}

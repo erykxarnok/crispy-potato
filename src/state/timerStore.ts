@@ -37,6 +37,10 @@ interface TimerStore {
   reconcile: (source: 'tick' | 'resume') => Promise<void>;
   /** Re-applies durations after settings change. */
   syncConfig: () => Promise<void>;
+  /** Re-creates the end-of-session notification (after the setting or permission changes). */
+  refreshNotification: () => Promise<void>;
+  /** Forgets everything after a full data reset and starts from a fresh timer. */
+  resetStore: () => Promise<void>;
   dismissCompletion: () => void;
 }
 
@@ -189,6 +193,20 @@ export const useTimerStore = create<TimerStore>((set, get) => {
         const { state, notificationId } = get();
         const next = engine.applyConfig(state, configFromSettings());
         if (next !== state) await commit(next, notificationId);
+      }),
+
+    refreshNotification: async () =>
+      queue.run(async () => {
+        const { state, notificationId } = get();
+        await cancelNotification(notificationId);
+        await commit(state, state.status === 'running' ? await scheduleFor(state) : null);
+      }),
+
+    resetStore: async () =>
+      queue.run(async () => {
+        await cancelNotification(get().notificationId);
+        set({ lastCompletion: null });
+        await commit(engine.createTimerState(configFromSettings()), null);
       }),
 
     dismissCompletion: () => set({ lastCompletion: null }),

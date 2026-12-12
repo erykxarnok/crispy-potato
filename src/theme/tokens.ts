@@ -38,6 +38,8 @@ export interface Palette {
   overlay: string;
   shadow: string;
   quadrant: Record<'do' | 'schedule' | 'delegate' | 'eliminate', { fg: string; soft: string }>;
+  /** Single-series chart marks: the emphasised mark and the context (de-emphasised) marks. */
+  chart: { mark: string; context: string };
 }
 
 const light: Palette = {
@@ -68,6 +70,8 @@ const light: Palette = {
     delegate: { fg: '#A86F0C', soft: 'rgba(201, 138, 18, 0.11)' },
     eliminate: { fg: '#6E6B75', soft: 'rgba(110, 107, 117, 0.10)' },
   },
+  // Validated against the light surface: in-band lightness, >= 3:1 contrast, distinct pair.
+  chart: { mark: '#CF4A22', context: '#8E8A95' },
 };
 
 const dark: Palette = {
@@ -98,6 +102,8 @@ const dark: Palette = {
     delegate: { fg: '#E8B04A', soft: 'rgba(232, 176, 74, 0.13)' },
     eliminate: { fg: '#A09DA8', soft: 'rgba(160, 157, 168, 0.12)' },
   },
+  // A step deeper than the dark accent so chart marks stay inside the lightness band.
+  chart: { mark: '#F25A2B', context: '#6A6772' },
 };
 
 export const palettes: Record<ColorScheme, Palette> = { light, dark };
