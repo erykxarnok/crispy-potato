@@ -103,7 +103,7 @@ export function ColumnChart({ data, format, unit, defaultIndex, height = 140, ma
 
       <View style={styles.labels} importantForAccessibility="no-hide-descendants">
         {data.map((d, i) => (
-          <View key={d.key} style={styles.slot}>
+          <View key={d.key} style={styles.labelSlot}>
             {d.showLabel !== false ? (
               <Text variant="caption" tone={i === selected ? 'primary' : 'tertiary'} numberOfLines={1} style={styles.label}>
                 {d.label}
@@ -129,5 +129,7 @@ const styles = StyleSheet.create({
   // 4px rounded data-end, square at the baseline.
   bar: { borderTopLeftRadius: 4, borderTopRightRadius: 4 },
   labels: { flexDirection: 'row', marginRight: AXIS_WIDTH, height: 16 },
-  label: { fontSize: 11, textAlign: 'center' },
+  // Labels may be wider than their column (hour charts): centre them on the column and let them overflow.
+  labelSlot: { flex: 1, alignItems: 'center', overflow: 'visible' },
+  label: { position: 'absolute', width: 56, fontSize: 11, textAlign: 'center' },
 });

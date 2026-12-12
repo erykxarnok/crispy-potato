@@ -103,7 +103,6 @@ export default function TodayScreen() {
         <>
           <NowCard
             suggestion={suggestion}
-            now={now}
             onStartFocus={(taskId) => void launchFocus(taskId)}
             onOpenFocus={() => router.navigate('/focus')}
             onCompleteTask={onToggle}

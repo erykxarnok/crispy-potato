@@ -202,7 +202,7 @@ export default function AnalyticsScreen() {
             value={String(thisWeek.pomodoros)}
             detail={weekFocusRate === null ? 'No sessions yet' : `${Math.round(weekFocusRate * 100)}% finished in full`}
           />
-          <StatTile label="Streak" value={`${streak} ${streak === 1 ? 'day' : 'days'}`} detail={streak > 0 ? 'Days in a row with progress' : 'Complete a task to start one'} />
+          <StatTile label="Streak" value={`${streak} ${streak === 1 ? 'day' : 'days'}`} detail={streak > 0 ? 'Days in a row' : 'Finish a task to start one'} />
         </View>
       </View>
 
@@ -211,7 +211,7 @@ export default function AnalyticsScreen() {
         <SegmentedControl accessibilityLabel="Time range" options={RANGE_OPTIONS} value={range} onChange={(v) => setRange(v as Range)} />
 
         <Card>
-          <ChartTitle title="Focus time per day" summary={`${formatDuration(rangeSummary.focusMinutes)} total · ${rangeSummary.pomodoros} pomodoros`} />
+          <ChartTitle title="Focus time per day" summary={`${formatDuration(rangeSummary.focusMinutes)} total · ${rangeSummary.pomodoros} ${rangeSummary.pomodoros === 1 ? 'pomodoro' : 'pomodoros'}`} />
           <ColumnChart key={`focus-${range}`} data={dayColumns((d) => d.focusMinutes)} format={formatDuration} unit="of focus" tickFormat={(v) => (v >= 60 && v % 60 === 0 ? `${v / 60}h` : String(v))} />
         </Card>
 

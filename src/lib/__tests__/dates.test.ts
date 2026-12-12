@@ -6,6 +6,7 @@ import {
   endOfDayMs,
   formatClock,
   formatDuration,
+  formatMonthYear,
   formatRelativeDay,
   greetingFor,
   isDayKey,
@@ -69,5 +70,12 @@ describe('dates', () => {
     expect(greetingFor(8)).toBe('Good morning');
     expect(greetingFor(14)).toBe('Good afternoon');
     expect(greetingFor(19)).toBe('Good evening');
+  });
+});
+
+describe('formatMonthYear', () => {
+  it('formats long and short month names', () => {
+    expect(formatMonthYear('2026-12-12')).toBe('December 2026');
+    expect(formatMonthYear('2026-12-12', true)).toBe('Dec 2026');
   });
 });

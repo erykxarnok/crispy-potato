@@ -1,5 +1,5 @@
-import type { ComponentRef, Ref } from 'react';
-import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { useState, type ComponentRef, type Ref } from 'react';
+import { Platform, StyleSheet, TextInput, View, type TextInputProps, type TextStyle } from 'react-native';
 
 import { useTheme } from '@/theme/theme';
 import { radius, space, typography } from '@/theme/tokens';
@@ -13,8 +13,12 @@ export interface TextFieldProps extends TextInputProps {
   ref?: Ref<ComponentRef<typeof TextInput>>;
 }
 
-export function TextField({ label, error, variant = 'boxed', style, multiline, ref, ...rest }: TextFieldProps) {
+// Browsers draw an `outline-style: auto` ring that ignores outline width; RN's types omit 'none'.
+const WEB_NO_OUTLINE = { outlineStyle: 'none' } as unknown as TextStyle;
+
+export function TextField({ label, error, variant = 'boxed', style, multiline, ref, onFocus, onBlur, ...rest }: TextFieldProps) {
   const { colors } = useTheme();
+  const [focused, setFocused] = useState(false);
   return (
     <View style={styles.wrap}>
       {label ? (
@@ -29,13 +33,23 @@ export function TextField({ label, error, variant = 'boxed', style, multiline, r
         cursorColor={colors.accent}
         accessibilityLabel={rest.accessibilityLabel ?? label ?? rest.placeholder}
         multiline={multiline}
+        onFocus={(e) => {
+          setFocused(true);
+          onFocus?.(e);
+        }}
+        onBlur={(e) => {
+          setFocused(false);
+          onBlur?.(e);
+        }}
         style={[
           multiline ? typography.callout : typography.body,
           { color: colors.text },
           variant === 'boxed' && [
             styles.boxed,
-            { backgroundColor: colors.surfaceMuted, borderColor: error ? colors.danger : 'transparent' },
+            { backgroundColor: colors.surfaceMuted, borderColor: error ? colors.danger : focused ? colors.accent : 'transparent' },
           ],
+          // The focused border (boxed) or the caret (bare) shows focus; drop the browser outline.
+          Platform.OS === 'web' && WEB_NO_OUTLINE,
           multiline && styles.multiline,
           style,
         ]}

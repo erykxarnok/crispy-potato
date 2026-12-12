@@ -1,8 +1,9 @@
 import { StyleSheet, View } from 'react-native';
 
 import type { Task } from '@/domain/tasks';
-import { PHASE_LABELS, formatCountdown, getDisplaySeconds } from '@/domain/timer';
+import { PHASE_LABELS, formatCountdown, getDisplaySeconds, type TimerState } from '@/domain/timer';
 import type { NowSuggestion } from '@/domain/today';
+import { useTicker } from '@/hooks/useTicker';
 import { formatClockRange, formatDuration } from '@/lib/dates';
 import { useTheme } from '@/theme/theme';
 import { radius, space } from '@/theme/tokens';
@@ -14,7 +15,6 @@ import { Text } from '../ui/Text';
 
 export interface NowCardProps {
   suggestion: NowSuggestion;
-  now: number;
   onStartFocus: (taskId: string | null) => void;
   onOpenFocus: () => void;
   onCompleteTask: (task: Task) => void;
@@ -23,7 +23,7 @@ export interface NowCardProps {
 }
 
 /** Answers "what should I work on right now?" */
-export function NowCard({ suggestion, now, onStartFocus, onOpenFocus, onCompleteTask, onAddTask, onPlanDay }: NowCardProps) {
+export function NowCard({ suggestion, onStartFocus, onOpenFocus, onCompleteTask, onAddTask, onPlanDay }: NowCardProps) {
   const { colors } = useTheme();
 
   if (suggestion.kind === 'empty') {
@@ -56,11 +56,9 @@ export function NowCard({ suggestion, now, onStartFocus, onOpenFocus, onComplete
           </Text>
         </View>
         <Text variant="title2" numberOfLines={2}>
-          {task?.title ?? (timer.phase === 'focus' ? 'Open focus session' : 'Take a breather')}
+          {task?.title ?? (timer.phase === 'focus' ? 'Free focus' : 'Take a breather')}
         </Text>
-        <Text variant="metric" tone="primary">
-          {formatCountdown(getDisplaySeconds(timer, now))}
-        </Text>
+        <SessionCountdown timer={timer} />
         <Button label="Open focus" icon="focus" onPress={onOpenFocus} />
       </View>
     );
@@ -116,3 +114,13 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: space.sm, marginTop: space.xs },
   flex: { flex: 1 },
 });
+
+/** Live countdown with its own display tick (the app clock only ticks every 30 seconds). */
+function SessionCountdown({ timer }: { timer: TimerState }) {
+  const now = useTicker(timer.status === 'running', 1000);
+  return (
+    <Text variant="metric" tone="primary" accessibilityRole="timer">
+      {formatCountdown(getDisplaySeconds(timer, now))}
+    </Text>
+  );
+}

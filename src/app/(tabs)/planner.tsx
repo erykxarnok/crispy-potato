@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { DatePickerSheet } from '@/components/pickers/DatePickerSheet';
 import { Timeline, minuteToY, type TimelineBlock } from '@/components/planner/Timeline';
@@ -40,6 +40,7 @@ export default function PlannerScreen() {
   const db = useDatabase();
   const router = useRouter();
   const { colors } = useTheme();
+  const { width } = useWindowDimensions();
   const settings = useSettings();
   const { now, today } = useClock();
   const [date, setDate] = useState<DayKey>(today);
@@ -63,7 +64,7 @@ export default function PlannerScreen() {
   const scheduledQuery = useLiveQuery(['blocks'], `scheduled-from:${today}`, (d) => listTaskIdsScheduledFrom(d, today));
 
   const blocks = useMemo(() => blocksQuery.data ?? [], [blocksQuery.data]);
-  const range = timelineRange(blocks, settings.dayStartHour, settings.dayEndHour);
+  const range = timelineRange(blocks, settings.dayStartHour, settings.dayEndHour, isToday ? nowMinute : null);
   const layout = useMemo(() => layoutBlocks(blocks), [blocks]);
   const overlapping = useMemo(() => findOverlappingIds(blocks), [blocks]);
   const total = scheduledMinutes(blocks);
@@ -151,7 +152,7 @@ export default function PlannerScreen() {
           </Text>
           <View style={styles.monthRow}>
             <Text variant="title1" accessibilityRole="header" numberOfLines={1} style={styles.shrink}>
-              {formatMonthYear(date)}
+              {formatMonthYear(date, width < 380 || (!isToday && width < 430))}
             </Text>
             <Icon name="chevronDown" size={18} color={colors.textTertiary} strokeWidth={2.2} />
           </View>
@@ -176,9 +177,9 @@ export default function PlannerScreen() {
       <View style={styles.summary}>
         <View style={styles.summaryText}>
           <Icon name="clock" size={15} color={colors.textTertiary} />
-          <Text variant="footnote" tone="secondary" numberOfLines={1}>
+          <Text variant="footnote" tone="secondary" numberOfLines={2} style={styles.shrink}>
             {blocks.length === 0
-              ? 'Nothing planned · tap the timeline to add a block'
+              ? 'Nothing planned · tap a time to add a block'
               : `${formatDuration(total)} planned · ${blocks.length} ${blocks.length === 1 ? 'block' : 'blocks'}`}
           </Text>
           {conflictCount > 0 ? (

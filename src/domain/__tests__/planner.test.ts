@@ -79,6 +79,9 @@ describe('planner', () => {
     expect(snapMinute(553)).toBe(555);
     expect(timelineRange([b('a', 330, 400)], 7, 22)).toEqual({ startMinute: 300, endMinute: 1320 });
     expect(timelineRange([b('a', 1380, 1440)], 7, 22)).toEqual({ startMinute: 420, endMinute: 1440 });
+    // Viewing today at 3:33 AM or 11:30 PM keeps the current time on screen.
+    expect(timelineRange([], 7, 22, 213)).toEqual({ startMinute: 180, endMinute: 1320 });
+    expect(timelineRange([], 7, 22, 1410)).toEqual({ startMinute: 420, endMinute: 1440 });
   });
 });
 

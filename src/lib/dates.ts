@@ -183,9 +183,10 @@ export function formatLongDate(key: DayKey): string {
   return `${WEEKDAYS_LONG[d.getDay()]}, ${MONTHS_LONG[d.getMonth()]} ${d.getDate()}`;
 }
 
-export function formatMonthYear(key: DayKey): string {
+/** "December 2026", or "Dec 2026" when `short`. */
+export function formatMonthYear(key: DayKey, short = false): string {
   const d = fromDayKey(key);
-  return `${MONTHS_LONG[d.getMonth()]} ${d.getFullYear()}`;
+  return `${(short ? MONTHS : MONTHS_LONG)[d.getMonth()]} ${d.getFullYear()}`;
 }
 
 export function weekdayShort(key: DayKey): string {

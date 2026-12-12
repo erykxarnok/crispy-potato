@@ -184,14 +184,27 @@ export function upcomingBlocks<T extends Span>(blocks: readonly T[], minute: num
 }
 
 /** Visible timeline range: the user's day, widened to include any block outside it. */
-export function timelineRange(blocks: readonly Span[], dayStartHour: number, dayEndHour: number) {
+/**
+ * Visible hours of the timeline: the user's day, stretched to fit every block and, when viewing
+ * today, the current time (so late-night or early-morning planning still shows "now").
+ */
+export function timelineRange(
+  blocks: readonly Span[],
+  dayStartHour: number,
+  dayEndHour: number,
+  nowMinute: number | null = null,
+) {
   let start = dayStartHour * 60;
   let end = dayEndHour * 60;
   for (const b of blocks) {
     start = Math.min(start, Math.floor(b.startMinute / 60) * 60);
     end = Math.max(end, Math.ceil(b.endMinute / 60) * 60);
   }
-  return { startMinute: start, endMinute: Math.min(end, MINUTES_PER_DAY) };
+  if (nowMinute !== null) {
+    start = Math.min(start, Math.floor(nowMinute / 60) * 60);
+    end = Math.max(end, Math.ceil((nowMinute + 1) / 60) * 60 + 60);
+  }
+  return { startMinute: Math.max(0, start), endMinute: Math.min(end, MINUTES_PER_DAY) };
 }
 
 /**
