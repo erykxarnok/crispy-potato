@@ -25,6 +25,7 @@ import { blockTitle, pickNow } from '@/domain/today';
 import { useFocusLauncher } from '@/hooks/useFocusLauncher';
 import { useLookup } from '@/hooks/useLookup';
 import { endOfDayMs, formatClockRange, formatLongDate, greetingFor, minuteOfDay, startOfDayMs } from '@/lib/dates';
+import { attempt } from '@/state/actionErrors';
 import { addTask, toggleTask } from '@/state/actions';
 import { useClock } from '@/state/clock';
 import { useDatabase } from '@/state/database';
@@ -82,7 +83,7 @@ export default function TodayScreen() {
   const suggestion = useMemo(() => pickNow({ timer, blocks, tasks, today, minute }), [timer, blocks, tasks, today, minute]);
 
   const sessions = sessionsQuery.data ?? [];
-  const onToggle = (task: Task) => void toggleTask(db, task);
+  const onToggle = (task: Task) => void attempt('Could not update task', () => toggleTask(db, task));
   const openTask = (task: Task) => router.push({ pathname: '/task-editor', params: { id: task.id } });
   const focusOn = (task: Task) => void launchFocus(task.id);
   const error = tasksQuery.error ?? blocksQuery.error;

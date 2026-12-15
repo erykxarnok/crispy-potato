@@ -15,6 +15,7 @@ import { TextField } from '@/components/ui/TextField';
 import { ValidationError } from '@/data/errors';
 import type { Category } from '@/domain/categories';
 import { confirmAction } from '@/lib/confirm';
+import { attempt } from '@/state/actionErrors';
 import { addCategory, editCategory, removeCategory } from '@/state/actions';
 import { useDatabase } from '@/state/database';
 import { useCategories, useTasks } from '@/state/queries';
@@ -72,8 +73,7 @@ export default function CategoriesScreen() {
             destructive: true,
           });
           if (!ok) return;
-          await removeCategory(db, category.id);
-          setEditing(null);
+          if (await attempt('Could not delete category', () => removeCategory(db, category.id))) setEditing(null);
         }}
       />
     </Screen>

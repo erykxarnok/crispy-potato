@@ -30,6 +30,7 @@ import {
   type TaskInput,
 } from '@/domain/tasks';
 import { useLookup } from '@/hooks/useLookup';
+import { attempt } from '@/state/actionErrors';
 import { addTask, toggleTask } from '@/state/actions';
 import { useToday } from '@/state/clock';
 import { useDatabase } from '@/state/database';
@@ -230,7 +231,7 @@ export default function TasksScreen() {
                 task={item.task}
                 category={item.task.categoryId ? categories.get(item.task.categoryId) : null}
                 today={today}
-                onToggle={(t) => void toggleTask(db, t)}
+                onToggle={(t) => void attempt('Could not update task', () => toggleTask(db, t))}
                 onPress={(t) => router.push({ pathname: '/task-editor', params: { id: t.id } })}
               />
             </View>

@@ -18,6 +18,7 @@ import { QUADRANT_INFO, QUADRANTS, type Quadrant } from '@/domain/quadrants';
 import { rankTasks, type Task } from '@/domain/tasks';
 import { useFocusLauncher } from '@/hooks/useFocusLauncher';
 import { useLookup } from '@/hooks/useLookup';
+import { attempt } from '@/state/actionErrors';
 import { moveTask, toggleTask } from '@/state/actions';
 import { useToday } from '@/state/clock';
 import { useDatabase } from '@/state/database';
@@ -55,8 +56,8 @@ export default function MatrixScreen() {
   }, [tasksQuery.data, today]);
 
   const addTo = (quadrant: Quadrant) => router.push({ pathname: '/task-editor', params: { quadrant } });
-  const onToggle = (task: Task) => void toggleTask(db, task);
-  const onMove = (task: Task, quadrant: Quadrant | null) => void moveTask(db, task.id, quadrant);
+  const onToggle = (task: Task) => void attempt('Could not update task', () => toggleTask(db, task));
+  const onMove = (task: Task, quadrant: Quadrant | null) => void attempt('Could not move task', () => moveTask(db, task.id, quadrant));
   const openActions = (task: Task) => {
     setActionTask(task);
     setActionOpen(true);

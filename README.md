@@ -114,7 +114,7 @@ src/
 - `app_settings`
 - `timer_state`
 
-The schema has CHECK constraints and indexes. Deleting a task or category sets the foreign keys that point to it to NULL. All statements go through one serialized queue, so transactions (`BEGIN IMMEDIATE`) are atomic even with concurrent callers.
+The schema has CHECK constraints and indexes. Deleting a task or category sets the foreign keys that point to it to NULL. Migration v2 adds a trigger that, before a task is deleted, copies its title into any linked time block that has no title of its own, so scheduled blocks keep their name, time and notes. All statements go through one serialized queue, so transactions (`BEGIN IMMEDIATE`) are atomic even with concurrent callers.
 
 ### Timer engineering
 
@@ -148,7 +148,7 @@ All seven stages are complete:
 
 What was checked:
 
-- **Tests:** 95 Jest tests in 13 suites. They cover the timer engine, the timer store across restarts, task ranking, filtering and grouping, quadrant mapping, planner overlap/layout/free slots, analytics and insights (monthly result, most-focused tasks, week dots, daily quotes), settings normalization, dates and chart scales. Repository tests run against real SQLite: migrations, constraints, foreign-key behaviour, transaction atomicity, export/reset and file reopen.
+- **Tests:** 106 Jest tests in 15 suites. They cover the timer engine, the timer store across restarts, task ranking, filtering and grouping, quadrant mapping, planner overlap/layout/free slots, analytics and insights (monthly result, most-focused tasks, week dots, daily quotes), settings normalization, dates and chart scales. Repository tests run against real SQLite: migrations, constraints, foreign-key behaviour, transaction atomicity, export/reset, file reopen, and deleting a scheduled task (including upgrading a v1 database). Screen actions report database failures to the user instead of failing silently.
 - **Static checks:** `tsc --noEmit` and `expo lint` are clean.
 - **Native bundles:** `expo export` produces Android and iOS Hermes bundles.
 - **Browser run:** the web build was driven with Playwright at 390 px and 320 px widths, in light and dark themes. The run created tasks, triaged them, scheduled blocks (including overlaps), ran full focus sessions with a simulated clock and checked Insights, with no runtime errors. For the redesign, a second run used a simulated clock to live through two weeks of use (tasks, completions, focus sessions at different hours) and then captured every screen in both themes and re-checked them at 320 px.

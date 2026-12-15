@@ -26,6 +26,7 @@ import { useFocusLauncher } from '@/hooks/useFocusLauncher';
 import { useLookup } from '@/hooks/useLookup';
 import { confirmAction } from '@/lib/confirm';
 import { MINUTES_PER_DAY, formatClock, formatClockRange, formatDuration, formatRelativeDay, isDayKey, minuteOfDay, type DayKey } from '@/lib/dates';
+import { attempt } from '@/state/actionErrors';
 import { addBlock, editBlock, removeBlock } from '@/state/actions';
 import { useClock } from '@/state/clock';
 import { useDatabase } from '@/state/database';
@@ -211,7 +212,7 @@ function BlockForm({ block, tasks, initial }: { block: TimeBlock | null; tasks: 
       destructive: true,
     });
     if (!ok) return;
-    await removeBlock(db, block.id);
+    if (!(await attempt('Could not delete time block', () => removeBlock(db, block.id)))) return;
     savedRef.current = true;
     router.back();
   };

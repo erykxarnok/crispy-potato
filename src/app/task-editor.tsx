@@ -25,6 +25,7 @@ import { validateTaskInput, type Priority, type Task, type TaskInputErrors } fro
 import { useFocusLauncher } from '@/hooks/useFocusLauncher';
 import { confirmAction } from '@/lib/confirm';
 import { formatClock, formatDuration, formatRelativeDay, formatShortDate, isDayKey, minutesToTime, parseTime, toDayKey, type DayKey } from '@/lib/dates';
+import { attempt } from '@/state/actionErrors';
 import { addTask, editTask, removeTask, toggleTask } from '@/state/actions';
 import { useToday } from '@/state/clock';
 import { useDatabase } from '@/state/database';
@@ -179,8 +180,7 @@ function TaskForm({ db, task, initial }: { db: ReturnType<typeof useDatabase>; t
       destructive: true,
     });
     if (!ok) return;
-    await removeTask(db, task.id);
-    router.back();
+    if (await attempt('Could not delete task', () => removeTask(db, task.id))) router.back();
   };
 
   const focusMinutes = Math.round((focusQuery.data ?? 0) / 60);
@@ -316,8 +316,7 @@ function TaskForm({ db, task, initial }: { db: ReturnType<typeof useDatabase>; t
                 icon="check"
                 variant="outline"
                 onPress={async () => {
-                  await toggleTask(db, task);
-                  router.back();
+                  if (await attempt('Could not update task', () => toggleTask(db, task))) router.back();
                 }}
               />
               <Button label="Delete task" icon="trash" variant="danger" onPress={remove} />

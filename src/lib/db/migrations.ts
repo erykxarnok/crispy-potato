@@ -100,6 +100,24 @@ export const MIGRATIONS: readonly Migration[] = [
         ('cat_learning', 'Learning', '#7A55D6', 3, 0);
     `,
   },
+  {
+    version: 2,
+    name: 'keep untitled time blocks when their task is deleted',
+    // A block linked to a task may have no title of its own (it shows the task's title). Deleting
+    // the task sets the block's task_id to NULL, which v1's "title or task" CHECK rejected, so the
+    // whole delete failed. Before a task is deleted, copy its title into those blocks so they keep
+    // their name, time and notes. 120 characters is the block title limit in validateBlockInput.
+    sql: `
+      CREATE TRIGGER tasks_before_delete_keep_block_titles
+      BEFORE DELETE ON tasks
+      BEGIN
+        UPDATE time_blocks
+        SET title = trim(substr(trim(OLD.title), 1, 120)),
+            updated_at = CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)
+        WHERE task_id = OLD.id AND length(trim(title)) = 0;
+      END;
+    `,
+  },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

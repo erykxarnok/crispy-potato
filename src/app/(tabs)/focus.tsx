@@ -25,6 +25,7 @@ import { PHASE_LABELS, getDisplaySeconds, getProgress } from '@/domain/timer';
 import { useTicker } from '@/hooks/useTicker';
 import { useLookup } from '@/hooks/useLookup';
 import { endOfDayMs, formatClock, minuteOfDay, startOfDayMs } from '@/lib/dates';
+import { attempt } from '@/state/actionErrors';
 import { addTask, toggleTask } from '@/state/actions';
 import { useToday } from '@/state/clock';
 import { useDatabase } from '@/state/database';
@@ -154,7 +155,7 @@ export default function FocusScreen() {
         focusedMinutes={Math.round((focusedQuery.data ?? 0) / 60)}
         pomodorosToday={pomodorosOf(todaySessions)}
         onChoose={() => setPicking(true)}
-        onToggleDone={(t) => void toggleTask(db, t)}
+        onToggleDone={(t) => void attempt('Could not update task', () => toggleTask(db, t))}
       />
 
       <View style={styles.controlsBlock}>
