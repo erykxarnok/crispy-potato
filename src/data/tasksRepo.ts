@@ -152,6 +152,12 @@ export async function deleteTask(db: SqlExecutor, id: string): Promise<void> {
   await db.run('DELETE FROM tasks WHERE id = ?', [id]);
 }
 
+/** Permanently deletes every archived task. Returns how many were deleted. */
+export async function deleteArchivedTasks(db: SqlExecutor): Promise<number> {
+  const { changes } = await db.run('DELETE FROM tasks WHERE archived_at IS NOT NULL');
+  return changes;
+}
+
 /** Completion timestamps in [from, to) for analytics. */
 export async function listCompletionTimes(db: SqlExecutor, from: number, to: number): Promise<number[]> {
   const rows = await db.all<{ completed_at: number }>(

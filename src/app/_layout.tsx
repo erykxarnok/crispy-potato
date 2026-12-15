@@ -117,6 +117,7 @@ function Navigation() {
         <Stack.Screen name="settings" />
         <Stack.Screen name="analytics" />
         <Stack.Screen name="categories" />
+        <Stack.Screen name="archive" />
       </Stack>
     </ThemeProvider>
   );

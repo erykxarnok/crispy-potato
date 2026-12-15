@@ -1,12 +1,14 @@
 import { listBlocksForDate } from '@/data/blocksRepo';
 import { listCategories } from '@/data/categoriesRepo';
 import { listRecentFocusSessions, listSessionsBetween } from '@/data/sessionsRepo';
-import { listTasks } from '@/data/tasksRepo';
+import { listArchivedTasks, listTasks } from '@/data/tasksRepo';
 import type { DayKey } from '@/lib/dates';
 
 import { useLiveQuery } from './liveQuery';
 
 export const useTasks = () => useLiveQuery(['tasks'], 'tasks', listTasks);
+
+export const useArchivedTasks = () => useLiveQuery(['tasks'], 'tasks:archived', listArchivedTasks);
 
 export const useCategories = () => useLiveQuery(['categories'], 'categories', listCategories);
 

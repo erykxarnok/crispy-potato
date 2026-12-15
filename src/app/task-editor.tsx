@@ -21,13 +21,13 @@ import { ValidationError } from '@/data/errors';
 import { focusSecondsForTask } from '@/data/sessionsRepo';
 import { getTask } from '@/data/tasksRepo';
 import { isQuadrant, type Quadrant } from '@/domain/quadrants';
-import { delegationLabel, needsFollowUp, validateTaskInput, type Priority, type Task, type TaskInputErrors } from '@/domain/tasks';
+import { delegationLabel, needsFollowUp, relativeDayPhrase, validateTaskInput, type Priority, type Task, type TaskInputErrors } from '@/domain/tasks';
 import { useDelegateSheet } from '@/hooks/useDelegateSheet';
 import { useFocusLauncher } from '@/hooks/useFocusLauncher';
 import { confirmAction } from '@/lib/confirm';
 import { formatClock, formatDuration, formatRelativeDay, formatShortDate, isDayKey, minutesToTime, parseTime, toDayKey, type DayKey } from '@/lib/dates';
 import { attempt } from '@/state/actionErrors';
-import { addTask, editTask, removeTask, takeBack, toggleTask } from '@/state/actions';
+import { addTask, archiveTasks, editTask, removeTask, restoreTask, takeBack, toggleTask } from '@/state/actions';
 import { useToday } from '@/state/clock';
 import { useDatabase } from '@/state/database';
 import { useLiveQuery } from '@/state/liveQuery';
@@ -235,7 +235,7 @@ function TaskForm({ db, task, initial }: { db: ReturnType<typeof useDatabase>; t
             <QuadrantPicker value={form.quadrant} onChange={(q) => set('quadrant', q)} />
           </FormSection>
 
-          {task ? (
+          {task && !task.archivedAt ? (
             <FormSection label="Delegated to" hint={task.delegatedTo ? undefined : 'Urgent but someone else could do it? Hand it off and set a follow-up.'}>
               <ValueButton
                 icon="send"
@@ -305,7 +305,25 @@ function TaskForm({ db, task, initial }: { db: ReturnType<typeof useDatabase>; t
             <CategoryPicker categories={categories} value={form.categoryId} onChange={(c) => set('categoryId', c)} />
           </FormSection>
 
-          {task ? (
+          {task?.archivedAt ? (
+            <View style={styles.actions}>
+              <Text variant="footnote" tone="secondary" align="center">
+                {`Archived ${relativeDayPhrase(toDayKey(task.archivedAt), today, formatRelativeDay)}. It stays out of your lists until you restore it.`}
+              </Text>
+              <Button
+                label="Restore task"
+                icon="restore"
+                variant="primary"
+                onPress={async () => {
+                  if (await attempt('Could not restore task', () => restoreTask(db, task.id))) router.back();
+                }}
+              />
+              <Button label="Delete task" icon="trash" variant="danger" onPress={remove} />
+              <Text variant="caption" tone="tertiary" align="center">
+                {historyLine(task, today, focusMinutes)}
+              </Text>
+            </View>
+          ) : task ? (
             <View style={styles.actions}>
               <View style={styles.actionRow}>
                 <Button
@@ -333,6 +351,15 @@ function TaskForm({ db, task, initial }: { db: ReturnType<typeof useDatabase>; t
                 variant="outline"
                 onPress={async () => {
                   if (await attempt('Could not update task', () => toggleTask(db, task))) router.back();
+                }}
+              />
+              <Button
+                label="Let go (archive)"
+                icon="archive"
+                variant="outline"
+                accessibilityHint="Removes it from your lists; you can restore it from Settings, Archive"
+                onPress={async () => {
+                  if (await attempt('Could not archive task', () => archiveTasks(db, [task.id]))) router.back();
                 }}
               />
               <Button label="Delete task" icon="trash" variant="danger" onPress={remove} />

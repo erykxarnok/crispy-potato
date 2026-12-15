@@ -28,6 +28,7 @@ import {
 } from '@/services/notifications';
 import { useDatabase } from '@/state/database';
 import { invalidate } from '@/state/liveQuery';
+import { useArchivedTasks } from '@/state/queries';
 import { useSettings, useSettingsStore } from '@/state/settingsStore';
 import { useTimerStore } from '@/state/timerStore';
 import { useTheme } from '@/theme/theme';
@@ -119,6 +120,7 @@ export default function SettingsScreen() {
   const settings = useSettings();
   const [permission, recheckPermission] = usePermissionState();
   const [busy, setBusy] = useState<'export' | 'reset' | null>(null);
+  const archivedCount = useArchivedTasks().data?.length ?? 0;
   // On narrow phones (320 pt) the steppers move under their labels instead of squeezing them.
   const compact = useWindowDimensions().width < 360;
 
@@ -329,6 +331,7 @@ export default function SettingsScreen() {
       <ListGroup title="General" footer={Platform.OS === 'web' ? 'Haptic feedback is only available on phones.' : undefined}>
         <ToggleRow title="Haptic feedback" icon="bolt" pastel="lime" value={settings.hapticsEnabled} disabled={Platform.OS === 'web'} onValueChange={(v) => void update({ hapticsEnabled: v })} />
         <ListRow title="Categories" icon="tag" pastel="peach" onPress={() => router.push('/categories')} />
+        <ListRow title="Archive" icon="archive" pastel="lavender" value={archivedCount ? String(archivedCount) : undefined} onPress={() => router.push('/archive')} />
         <ListRow title="Insights" icon="chart" pastel="sky" onPress={() => router.push('/analytics')} />
       </ListGroup>
 

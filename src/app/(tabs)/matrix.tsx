@@ -19,8 +19,9 @@ import { groupForMatrix, type Task } from '@/domain/tasks';
 import { useDelegateSheet } from '@/hooks/useDelegateSheet';
 import { useFocusLauncher } from '@/hooks/useFocusLauncher';
 import { useLookup } from '@/hooks/useLookup';
+import { confirmAction } from '@/lib/confirm';
 import { attempt } from '@/state/actionErrors';
-import { moveTask, toggleTask } from '@/state/actions';
+import { archiveTasks, moveTask, toggleTask } from '@/state/actions';
 import { useToday } from '@/state/clock';
 import { useDatabase } from '@/state/database';
 import { useCategories, useTasks } from '@/state/queries';
@@ -48,6 +49,19 @@ export default function MatrixScreen() {
   const groups = useMemo(() => groupForMatrix(tasksQuery.data ?? [], { today }), [tasksQuery.data, today]);
   const delegateFlow = useDelegateSheet(tasksQuery.data);
 
+  const archive = (tasks: readonly Task[]) =>
+    void attempt(tasks.length === 1 ? 'Could not archive task' : 'Could not archive tasks', () => archiveTasks(db, tasks.map((t) => t.id)));
+  const letGoOfAll = async () => {
+    const tasks = groups.byQuadrant.eliminate;
+    const ok = await confirmAction({
+      title: `Let go of ${tasks.length} ${tasks.length === 1 ? 'task' : 'tasks'}?`,
+      message: 'They move to the archive. You can restore any of them later from Settings › Archive.',
+      confirmLabel: 'Let go',
+    });
+    if (!ok) return;
+    setQuadrantOpen(false);
+    archive(tasks);
+  };
   const addTo = (quadrant: Quadrant) => router.push({ pathname: '/task-editor', params: { quadrant } });
   const onToggle = (task: Task) => void attempt('Could not update task', () => toggleTask(db, task));
   const onMove = (task: Task, quadrant: Quadrant | null) => void attempt('Could not move task', () => moveTask(db, task.id, quadrant));
@@ -150,6 +164,7 @@ export default function MatrixScreen() {
         timerBusy={timerBusy}
         onSchedule={(t) => router.push({ pathname: '/block-editor', params: { taskId: t.id, date: today } })}
         onDelegate={delegateFlow.open}
+        onArchive={(t) => archive([t])}
       />
       {delegateFlow.sheet}
 
@@ -175,6 +190,20 @@ export default function MatrixScreen() {
             No open tasks in this quadrant.
           </Text>
         )}
+        {sheetQuadrant === 'eliminate' && groups.byQuadrant.eliminate.length > 0 ? (
+          <Button label={`Let go of all ${groups.byQuadrant.eliminate.length}`} icon="archive" variant="outline" onPress={() => void letGoOfAll()} />
+        ) : null}
+        {sheetQuadrant === 'eliminate' ? (
+          <Button
+            label="Open archive"
+            variant="ghost"
+            trailingIcon="arrowRight"
+            onPress={() => {
+              setQuadrantOpen(false);
+              router.push('/archive');
+            }}
+          />
+        ) : null}
         <Button
           label={`Add to ${QUADRANT_INFO[sheetQuadrant].label}`}
           icon="plus"

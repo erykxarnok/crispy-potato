@@ -6,14 +6,14 @@ import { Alert } from 'react-native';
 
 import { createBlock, getBlock } from '@/data/blocksRepo';
 import { NotFoundError, ValidationError } from '@/data/errors';
-import { createTask, getTask } from '@/data/tasksRepo';
+import { createTask, getTask, listArchivedTasks, listTasks } from '@/data/tasksRepo';
 import { createDatabase } from '@/lib/db/database';
 import { MIGRATIONS, migrate } from '@/lib/db/migrations';
 import type { Database } from '@/lib/db/types';
 import { createNodeDriver, createTestDatabase } from '@/test/nodeSqlite';
 
 import { actionErrorMessage, attempt } from '../actionErrors';
-import { removeTask, toggleTask } from '../actions';
+import { archiveTasks, clearArchive, delegate, removeTask, restoreTask, takeBack, toggleTask } from '../actions';
 import { useTimerStore } from '../timerStore';
 
 jest.mock('@/services/haptics', () => ({
@@ -96,5 +96,53 @@ describe('action feedback', () => {
   it('resolves to true and shows nothing when the action succeeds', async () => {
     await expect(attempt('Could not add task', async () => {})).resolves.toBe(true);
     expect(alert).not.toHaveBeenCalled();
+  });
+});
+
+describe('archive actions', () => {
+  it('lets go of tasks, clears them from the timer, restores and empties the archive', async () => {
+    const keep = await createTask(db, { title: 'Keep' });
+    const a = await createTask(db, { title: 'Old idea', quadrant: 'eliminate' });
+    const b = await createTask(db, { title: 'Busywork', quadrant: 'eliminate' });
+    await useTimerStore.getState().selectTask(a.id);
+
+    expect(await attempt('Could not archive tasks', () => archiveTasks(db, [a.id, b.id]))).toBe(true);
+    expect((await listTasks(db)).map((t) => t.id)).toEqual([keep.id]);
+    expect(useTimerStore.getState().state.taskId).toBeNull();
+
+    await restoreTask(db, a.id);
+    expect((await listTasks(db)).map((t) => t.id)).toEqual([keep.id, a.id]);
+
+    expect(await clearArchive(db)).toBe(1);
+    expect(await getTask(db, b.id)).toBeNull();
+    expect(await listArchivedTasks(db)).toEqual([]);
+  });
+
+  it('archives all or nothing', async () => {
+    const a = await createTask(db, { title: 'A' });
+    const ok = await attempt('Could not archive tasks', () => archiveTasks(db, [a.id, 'tsk_missing']));
+    expect(ok).toBe(false);
+    expect(alert).toHaveBeenCalledWith('Could not archive tasks', 'It may have been deleted already. Nothing was changed.');
+    expect((await listTasks(db)).map((t) => t.id)).toEqual([a.id]);
+  });
+});
+
+describe('delegate actions', () => {
+  it('moves an unsorted task to Delegate, keeps a chosen quadrant, and takes it back', async () => {
+    const unsorted = await createTask(db, { title: 'Order supplies' });
+    const urgent = await createTask(db, { title: 'Call the bank', quadrant: 'do' });
+    await delegate(db, unsorted, { delegatedTo: 'Sam', followUpDate: '2026-12-18' });
+    await delegate(db, urgent, { delegatedTo: 'Ana' });
+    expect(await getTask(db, unsorted.id)).toMatchObject({ quadrant: 'delegate', delegatedTo: 'Sam' });
+    expect(await getTask(db, urgent.id)).toMatchObject({ quadrant: 'do', delegatedTo: 'Ana' });
+    await takeBack(db, unsorted.id);
+    expect(await getTask(db, unsorted.id)).toMatchObject({ quadrant: 'delegate', delegatedTo: null });
+  });
+
+  it('changes nothing when the hand-off is invalid', async () => {
+    const t = await createTask(db, { title: 'X' });
+    expect(await attempt('Could not delegate task', () => delegate(db, t, { delegatedTo: ' ' }))).toBe(false);
+    expect(alert).toHaveBeenCalledWith('Could not delegate task', 'Who is taking this on?');
+    expect(await getTask(db, t.id)).toMatchObject({ quadrant: null, delegatedTo: null });
   });
 });

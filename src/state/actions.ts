@@ -4,7 +4,9 @@ import {
   clearDelegation,
   createTask,
   delegateTask,
+  deleteArchivedTasks,
   deleteTask,
+  setTaskArchived,
   setTaskCompleted,
   setTaskQuadrant,
   updateTask,
@@ -45,6 +47,35 @@ export async function toggleTask(db: Database, task: Pick<Task, 'id' | 'complete
 export async function moveTask(db: Database, id: string, quadrant: Quadrant | null): Promise<void> {
   await setTaskQuadrant(db, id, quadrant);
   invalidate('tasks');
+}
+
+/**
+ * Lets go of tasks (Eliminate): they leave every list but stay in the archive, where they can be
+ * restored. A timer pointed at one of them lets go of it too.
+ */
+export async function archiveTasks(db: Database, ids: readonly string[]): Promise<void> {
+  if (ids.length === 0) return;
+  await db.transaction(async (tx) => {
+    for (const id of ids) await setTaskArchived(tx, id, true);
+  });
+  const timerTask = useTimerStore.getState().state.taskId;
+  if (timerTask && ids.includes(timerTask)) await useTimerStore.getState().selectTask(null);
+  invalidate('tasks', 'blocks');
+  void syncBlockReminders(db);
+}
+
+/** Empties the archive for good (their blocks stay on the planner under the task's name). */
+export async function clearArchive(db: Database): Promise<number> {
+  const count = await deleteArchivedTasks(db);
+  invalidate('tasks', 'blocks', 'sessions');
+  void syncBlockReminders(db);
+  return count;
+}
+
+export async function restoreTask(db: Database, id: string): Promise<void> {
+  await setTaskArchived(db, id, false);
+  invalidate('tasks', 'blocks');
+  void syncBlockReminders(db);
 }
 
 /** Hands a task to someone; an unsorted task moves to the Delegate quadrant in the same step. */

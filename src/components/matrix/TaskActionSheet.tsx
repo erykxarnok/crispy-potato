@@ -23,12 +23,13 @@ export interface TaskActionSheetProps {
   onFocus: (task: Task) => void;
   onSchedule: (task: Task) => void;
   onDelegate: (task: Task) => void;
+  onArchive: (task: Task) => void;
   /** A session is in progress: focusing only opens the timer, it never replaces the session. */
   timerBusy?: boolean;
 }
 
 /** Move a task between quadrants (the accessible alternative to dragging), or act on it. */
-export function TaskActionSheet({ visible, task, onClose, onMove, onEdit, onToggle, onFocus, onSchedule, onDelegate, timerBusy = false }: TaskActionSheetProps) {
+export function TaskActionSheet({ visible, task, onClose, onMove, onEdit, onToggle, onFocus, onSchedule, onDelegate, onArchive, timerBusy = false }: TaskActionSheetProps) {
   const { colors } = useTheme();
   const run = (fn: (t: Task) => void) => () => {
     if (!task) return;
@@ -74,6 +75,7 @@ export function TaskActionSheet({ visible, task, onClose, onMove, onEdit, onTogg
       <Action icon="send" label={task?.delegatedTo ? `Delegated to ${task.delegatedTo}` : 'Delegate…'} onPress={run(onDelegate)} />
       <Action icon="check" label={task?.completedAt ? 'Mark as not done' : 'Mark as done'} onPress={run(onToggle)} />
       <Action icon="edit" label="Edit details" onPress={run(onEdit)} />
+      <Action icon="archive" label="Let go (archive)" onPress={run(onArchive)} />
     </Sheet>
   );
 }
