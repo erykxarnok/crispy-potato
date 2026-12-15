@@ -1,12 +1,16 @@
 import {
   DEFAULT_TASK_FILTER,
   completionRatio,
+  delegationLabel,
   filterTasks,
+  groupForMatrix,
   isOverdue,
   isWaiting,
   matchesSearch,
   needsFollowUp,
   rankTasks,
+  recentDelegates,
+  relativeDayPhrase,
   selectTodayTasks,
   sortTasks,
   taskScore,
@@ -230,5 +234,48 @@ describe('delegation and check-in picks', () => {
     const theirs = task({ title: 'Report', delegatedTo: 'Priya' });
     expect(filterTasks([mine, theirs], { ...DEFAULT_TASK_FILTER, status: 'waiting' }, TODAY)).toEqual([theirs]);
     expect(filterTasks([mine, theirs], { ...DEFAULT_TASK_FILTER, search: 'priya' }, TODAY)).toEqual([theirs]);
+  });
+});
+
+describe('groupForMatrix', () => {
+  it('keeps delegated tasks visible in their quadrant after your own', () => {
+    const mine = task({ quadrant: 'delegate', priority: 3 });
+    const late = task({ quadrant: 'delegate', delegatedTo: 'Ana', followUpDate: '2026-12-20' });
+    const soon = task({ quadrant: 'delegate', delegatedTo: 'Sam', followUpDate: '2026-12-13' });
+    const unsortedHandOff = task({ delegatedTo: 'Lee' });
+    const done = task({ quadrant: 'delegate', delegatedTo: 'Sam', completedAt: 5 });
+    const g = groupForMatrix([late, mine, soon, unsortedHandOff, done], { today: TODAY });
+    expect(g.byQuadrant.delegate.map((t) => t.id)).toEqual([mine.id, soon.id, late.id]);
+    expect(g.unsorted.map((t) => t.id)).toEqual([unsortedHandOff.id]);
+    expect(g.total).toBe(4);
+  });
+});
+
+describe('delegation labels', () => {
+  const fmt = (d: string, t: string) => (d === t ? 'Today' : d === '2026-12-13' ? 'Tomorrow' : `Day ${d.slice(8)}`);
+
+  it('says who has it and when to check in', () => {
+    expect(delegationLabel(task({}), TODAY, fmt)).toBeNull();
+    expect(delegationLabel(task({ delegatedTo: 'Sam' }), TODAY, fmt)).toBe('Waiting on Sam');
+    expect(delegationLabel(task({ delegatedTo: 'Sam', followUpDate: '2026-12-18' }), TODAY, fmt)).toBe('Waiting on Sam · follow up Day 18');
+    expect(delegationLabel(task({ delegatedTo: 'Sam', followUpDate: TODAY }), TODAY, fmt)).toBe('Follow up with Sam today');
+    expect(delegationLabel(task({ delegatedTo: 'Sam', followUpDate: '2026-12-10' }), TODAY, fmt)).toBe('Follow up with Sam (since Day 10)');
+    expect(delegationLabel(task({ delegatedTo: 'Sam', completedAt: 1 }), TODAY, fmt)).toBe('Delegated to Sam');
+  });
+
+  it('phrases days for sentences', () => {
+    expect(relativeDayPhrase('2026-12-13', TODAY, fmt)).toBe('tomorrow');
+    expect(relativeDayPhrase('2026-12-18', TODAY, fmt)).toBe('on Day 18');
+  });
+
+  it('lists recent people once each, newest first', () => {
+    expect(
+      recentDelegates([
+        task({ delegatedTo: 'sam', delegatedAt: 1 }),
+        task({ delegatedTo: 'Ana', delegatedAt: 3 }),
+        task({ delegatedTo: 'Sam', delegatedAt: 5 }),
+        task({}),
+      ]),
+    ).toEqual(['Sam', 'Ana']);
   });
 });

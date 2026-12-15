@@ -21,16 +21,17 @@ import { ValidationError } from '@/data/errors';
 import { focusSecondsForTask } from '@/data/sessionsRepo';
 import { getTask } from '@/data/tasksRepo';
 import { isQuadrant, type Quadrant } from '@/domain/quadrants';
-import { validateTaskInput, type Priority, type Task, type TaskInputErrors } from '@/domain/tasks';
+import { delegationLabel, needsFollowUp, validateTaskInput, type Priority, type Task, type TaskInputErrors } from '@/domain/tasks';
+import { useDelegateSheet } from '@/hooks/useDelegateSheet';
 import { useFocusLauncher } from '@/hooks/useFocusLauncher';
 import { confirmAction } from '@/lib/confirm';
 import { formatClock, formatDuration, formatRelativeDay, formatShortDate, isDayKey, minutesToTime, parseTime, toDayKey, type DayKey } from '@/lib/dates';
 import { attempt } from '@/state/actionErrors';
-import { addTask, editTask, removeTask, toggleTask } from '@/state/actions';
+import { addTask, editTask, removeTask, takeBack, toggleTask } from '@/state/actions';
 import { useToday } from '@/state/clock';
 import { useDatabase } from '@/state/database';
 import { useLiveQuery } from '@/state/liveQuery';
-import { useCategories } from '@/state/queries';
+import { useCategories, useTasks } from '@/state/queries';
 import { useTheme } from '@/theme/theme';
 import { space } from '@/theme/tokens';
 
@@ -125,6 +126,7 @@ function TaskForm({ db, task, initial }: { db: ReturnType<typeof useDatabase>; t
   const today = useToday();
   const launchFocus = useFocusLauncher();
   const categories = useCategories().data ?? [];
+  const delegateFlow = useDelegateSheet(useTasks().data);
   const focusQuery = useLiveQuery(['sessions'], `task-focus:${task?.id ?? 'new'}`, async (d) =>
     task ? focusSecondsForTask(d, task.id) : 0,
   );
@@ -233,6 +235,20 @@ function TaskForm({ db, task, initial }: { db: ReturnType<typeof useDatabase>; t
             <QuadrantPicker value={form.quadrant} onChange={(q) => set('quadrant', q)} />
           </FormSection>
 
+          {task ? (
+            <FormSection label="Delegated to" hint={task.delegatedTo ? undefined : 'Urgent but someone else could do it? Hand it off and set a follow-up.'}>
+              <ValueButton
+                icon="send"
+                label="Delegated to"
+                value={delegationLabel(task, today, formatRelativeDay)}
+                placeholder="Not delegated"
+                tone={needsFollowUp(task, today) ? 'danger' : 'default'}
+                onPress={() => delegateFlow.open(task)}
+                onClear={task.delegatedTo ? () => void attempt('Could not take the task back', () => takeBack(db, task.id)) : undefined}
+              />
+            </FormSection>
+          ) : null}
+
           <FormSection label="Priority">
             <SegmentedControl
               accessibilityLabel="Priority"
@@ -328,6 +344,7 @@ function TaskForm({ db, task, initial }: { db: ReturnType<typeof useDatabase>; t
         </ScrollView>
       </KeyboardAvoidingView>
 
+      {delegateFlow.sheet}
       <DatePickerSheet
         visible={sheet === 'date'}
         value={form.dueDate}

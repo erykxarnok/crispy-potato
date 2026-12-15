@@ -228,6 +228,20 @@ export default function TodayScreen() {
             )}
           </View>
 
+          {model.selection.followUps.length > 0 ? (
+            <View style={styles.section}>
+              <SectionHeader title="Follow up" detail={String(model.selection.followUps.length)} />
+              <TaskList
+                tasks={model.selection.followUps}
+                categories={categories}
+                today={today}
+                onToggle={onToggle}
+                onPress={openTask}
+                dense
+              />
+            </View>
+          ) : null}
+
           <View style={styles.section}>
             <SectionHeader title="Your matrix" actionLabel="Open" onAction={() => router.navigate('/matrix')} />
             <MatrixTiles counts={model.quadrantCounts} onOpen={() => router.navigate('/matrix')} />

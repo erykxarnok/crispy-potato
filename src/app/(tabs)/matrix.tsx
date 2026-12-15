@@ -15,7 +15,8 @@ import { Sheet } from '@/components/ui/Sheet';
 import { ErrorState, LoadingState } from '@/components/ui/StateViews';
 import { Text } from '@/components/ui/Text';
 import { QUADRANT_INFO, QUADRANTS, type Quadrant } from '@/domain/quadrants';
-import { rankTasks, type Task } from '@/domain/tasks';
+import { groupForMatrix, type Task } from '@/domain/tasks';
+import { useDelegateSheet } from '@/hooks/useDelegateSheet';
 import { useFocusLauncher } from '@/hooks/useFocusLauncher';
 import { useLookup } from '@/hooks/useLookup';
 import { attempt } from '@/state/actionErrors';
@@ -44,16 +45,8 @@ export default function MatrixScreen() {
   const [sheetQuadrant, setSheetQuadrant] = useState<Quadrant>('do');
   const [quadrantOpen, setQuadrantOpen] = useState(false);
 
-  const groups = useMemo(() => {
-    const open = rankTasks(tasksQuery.data ?? [], { today });
-    const byQuadrant: Record<Quadrant, Task[]> = { do: [], schedule: [], delegate: [], eliminate: [] };
-    const unsorted: Task[] = [];
-    for (const t of open) {
-      if (t.quadrant) byQuadrant[t.quadrant].push(t);
-      else unsorted.push(t);
-    }
-    return { byQuadrant, unsorted, total: open.length };
-  }, [tasksQuery.data, today]);
+  const groups = useMemo(() => groupForMatrix(tasksQuery.data ?? [], { today }), [tasksQuery.data, today]);
+  const delegateFlow = useDelegateSheet(tasksQuery.data);
 
   const addTo = (quadrant: Quadrant) => router.push({ pathname: '/task-editor', params: { quadrant } });
   const onToggle = (task: Task) => void attempt('Could not update task', () => toggleTask(db, task));
@@ -156,7 +149,9 @@ export default function MatrixScreen() {
         onFocus={(t) => void launchFocus(t.id)}
         timerBusy={timerBusy}
         onSchedule={(t) => router.push({ pathname: '/block-editor', params: { taskId: t.id, date: today } })}
+        onDelegate={delegateFlow.open}
       />
+      {delegateFlow.sheet}
 
       <Sheet
         visible={quadrantOpen}

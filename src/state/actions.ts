@@ -1,10 +1,18 @@
 import { createBlock, deleteBlock, updateBlock } from '@/data/blocksRepo';
 import { createCategory, deleteCategory, updateCategory } from '@/data/categoriesRepo';
-import { createTask, deleteTask, setTaskCompleted, setTaskQuadrant, updateTask } from '@/data/tasksRepo';
+import {
+  clearDelegation,
+  createTask,
+  delegateTask,
+  deleteTask,
+  setTaskCompleted,
+  setTaskQuadrant,
+  updateTask,
+} from '@/data/tasksRepo';
 import type { CategoryInput } from '@/domain/categories';
 import type { TimeBlockInput } from '@/domain/planner';
 import type { Quadrant } from '@/domain/quadrants';
-import type { Task, TaskInput } from '@/domain/tasks';
+import type { DelegationInput, Task, TaskInput } from '@/domain/tasks';
 import type { Database } from '@/lib/db/types';
 import { syncBlockReminders } from '@/services/notifications';
 
@@ -36,6 +44,22 @@ export async function toggleTask(db: Database, task: Pick<Task, 'id' | 'complete
 
 export async function moveTask(db: Database, id: string, quadrant: Quadrant | null): Promise<void> {
   await setTaskQuadrant(db, id, quadrant);
+  invalidate('tasks');
+}
+
+/** Hands a task to someone; an unsorted task moves to the Delegate quadrant in the same step. */
+export async function delegate(db: Database, task: Pick<Task, 'id' | 'quadrant'>, input: DelegationInput): Promise<Task> {
+  const updated = await db.transaction(async (tx) => {
+    if (task.quadrant === null) await setTaskQuadrant(tx, task.id, 'delegate');
+    return delegateTask(tx, task.id, input);
+  });
+  invalidate('tasks');
+  return updated;
+}
+
+/** The task is yours again. */
+export async function takeBack(db: Database, id: string): Promise<void> {
+  await clearDelegation(db, id);
   invalidate('tasks');
 }
 

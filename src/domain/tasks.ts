@@ -375,3 +375,69 @@ export function completionRatio(done: number, open: number): number {
   const total = done + open;
   return total === 0 ? 0 : done / total;
 }
+
+export interface MatrixGroups {
+  byQuadrant: Record<Quadrant, Task[]>;
+  unsorted: Task[];
+  /** Open tasks shown in the matrix (yours and delegated). */
+  total: number;
+}
+
+/**
+ * Open tasks by quadrant. Your tasks come first in rank order; delegated tasks follow in their
+ * quadrant (usually Delegate), the soonest follow-up first, so waiting work stays visible.
+ */
+export function groupForMatrix(tasks: readonly Task[], ctx: RankContext): MatrixGroups {
+  const byQuadrant: Record<Quadrant, Task[]> = { do: [], schedule: [], delegate: [], eliminate: [] };
+  const unsorted: Task[] = [];
+  const waiting = tasks
+    .filter(isWaiting)
+    .sort((a, b) => (a.followUpDate ?? '9999').localeCompare(b.followUpDate ?? '9999') || a.createdAt - b.createdAt);
+  for (const t of [...rankTasks(tasks, ctx), ...waiting]) {
+    if (t.quadrant) byQuadrant[t.quadrant].push(t);
+    else unsorted.push(t);
+  }
+  const total = unsorted.length + QUADRANT_ORDER.reduce((n, q) => n + byQuadrant[q].length, 0);
+  return { byQuadrant, unsorted, total };
+}
+
+const QUADRANT_ORDER: readonly Quadrant[] = ['do', 'schedule', 'delegate', 'eliminate'];
+
+/** Everyone you delegated to, most recent hand-off first, without duplicates (case-insensitive). */
+export function recentDelegates(tasks: readonly Pick<Task, 'delegatedTo' | 'delegatedAt'>[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  const sorted = tasks.filter((t) => t.delegatedTo).sort((a, b) => (b.delegatedAt ?? 0) - (a.delegatedAt ?? 0));
+  for (const t of sorted) {
+    const key = t.delegatedTo!.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(t.delegatedTo!);
+  }
+  return out;
+}
+
+/** "today", "tomorrow" or "on Fri, Dec 18": for sentences. */
+export function relativeDayPhrase(day: DayKey, today: DayKey, format: (d: DayKey, t: DayKey) => string): string {
+  const label = format(day, today);
+  return /^(Today|Tomorrow|Yesterday)$/.test(label) ? label.toLowerCase() : `on ${label}`;
+}
+
+/**
+ * The line shown under a delegated task: who has it and when to check in.
+ * "Waiting on Sam · follow up Fri, Dec 18", "Follow up with Sam today", "Waiting on Sam".
+ */
+export function delegationLabel(
+  task: Pick<Task, 'delegatedTo' | 'followUpDate' | 'completedAt' | 'dueDate'>,
+  today: DayKey,
+  format: (d: DayKey, t: DayKey) => string,
+): string | null {
+  if (!task.delegatedTo) return null;
+  if (task.completedAt !== null) return `Delegated to ${task.delegatedTo}`;
+  if (task.followUpDate !== null) {
+    if (task.followUpDate < today) return `Follow up with ${task.delegatedTo} (since ${format(task.followUpDate, today)})`;
+    if (task.followUpDate === today) return `Follow up with ${task.delegatedTo} today`;
+    return `Waiting on ${task.delegatedTo} · follow up ${format(task.followUpDate, today)}`;
+  }
+  return `Waiting on ${task.delegatedTo}`;
+}
