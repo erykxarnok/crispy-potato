@@ -92,7 +92,9 @@ eas build --profile preview --platform android
 eas build --profile production --platform all
 ```
 
-The bundle identifier and package name are both `app.dofirst.mobile`. Change them in `app.json` before publishing under your own account. To regenerate the icons and splash images from the vector mark, run `node scripts/generate-assets.js` (requires Playwright).
+The project is linked to EAS as `@erykxarnok/dofirst` (`extra.eas.projectId` and `owner` in `app.json`). EAS manages the Android signing keystore (remote credentials) and the version code (`appVersionSource: remote`, starting at 1).
+
+The bundle identifier and package name are both `app.dofirst.mobile`. To regenerate the icons and splash images from the vector mark, run `node scripts/generate-assets.js` (requires Playwright).
 
 ## Architecture
 
