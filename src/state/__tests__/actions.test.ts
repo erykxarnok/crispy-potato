@@ -6,6 +6,7 @@ import { Alert } from 'react-native';
 
 import { createBlock, getBlock } from '@/data/blocksRepo';
 import { NotFoundError, ValidationError } from '@/data/errors';
+import { getCheckin } from '@/data/dailyRepo';
 import { createTask, getTask, listArchivedTasks, listTasks } from '@/data/tasksRepo';
 import { createDatabase } from '@/lib/db/database';
 import { MIGRATIONS, migrate } from '@/lib/db/migrations';
@@ -13,7 +14,7 @@ import type { Database } from '@/lib/db/types';
 import { createNodeDriver, createTestDatabase } from '@/test/nodeSqlite';
 
 import { actionErrorMessage, attempt } from '../actionErrors';
-import { archiveTasks, clearArchive, delegate, removeTask, restoreTask, takeBack, toggleTask } from '../actions';
+import { archiveTasks, checkIn, clearArchive, delegate, removeTask, restoreTask, takeBack, toggleTask } from '../actions';
 import { useTimerStore } from '../timerStore';
 
 jest.mock('@/services/haptics', () => ({
@@ -144,5 +145,27 @@ describe('delegate actions', () => {
     expect(await attempt('Could not delegate task', () => delegate(db, t, { delegatedTo: ' ' }))).toBe(false);
     expect(alert).toHaveBeenCalledWith('Could not delegate task', 'Who is taking this on?');
     expect(await getTask(db, t.id)).toMatchObject({ quadrant: null, delegatedTo: null });
+  });
+});
+
+describe('check-in action', () => {
+  it('saves picks in order, edits them in place and drops a pick when its task is deleted', async () => {
+    const a = await createTask(db, { title: 'Plan week' });
+    const b = await createTask(db, { title: 'Gym' });
+    await checkIn(db, { date: '2026-12-15', energy: 2, intention: ' Send the proposal ', taskIds: [b.id, a.id] });
+    expect(await getCheckin(db, '2026-12-15')).toMatchObject({ energy: 2, intention: 'Send the proposal', taskIds: [b.id, a.id] });
+
+    await checkIn(db, { date: '2026-12-15', energy: 3, taskIds: [a.id] });
+    expect(await getCheckin(db, '2026-12-15')).toMatchObject({ energy: 3, intention: '', taskIds: [a.id] });
+
+    await removeTask(db, a.id);
+    expect(await getCheckin(db, '2026-12-15')).toMatchObject({ energy: 3, taskIds: [] });
+  });
+
+  it('keeps the saved check-in when the new one is invalid', async () => {
+    await checkIn(db, { date: '2026-12-15', energy: 1 });
+    expect(await attempt('Could not save check-in', () => checkIn(db, { date: '2026-12-15', energy: 7 }))).toBe(false);
+    expect(alert).toHaveBeenCalledWith('Could not save check-in', 'How is your energy?');
+    expect(await getCheckin(db, '2026-12-15')).toMatchObject({ energy: 1 });
   });
 });

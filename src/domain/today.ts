@@ -1,7 +1,7 @@
 import type { DayKey } from '@/lib/dates';
 
 import { activeBlockAt, type TimeBlock } from './planner';
-import { rankTasks, type Task } from './tasks';
+import { topPriorities, type Task } from './tasks';
 import type { TimerState } from './timer';
 
 export type NowSuggestion =
@@ -17,14 +17,16 @@ export interface NowInput {
   today: DayKey;
   /** Current minute of the day. */
   minute: number;
+  /** Today's check-in picks, in the order chosen. */
+  pinned?: readonly string[];
 }
 
 /**
  * Decides what the user should work on right now, in order of commitment:
- * an active focus session, then the time block scheduled for this moment, then the highest
- * ranked open task.
+ * an active focus session, then the time block scheduled for this moment, then the first open
+ * check-in pick, then the highest ranked open task.
  */
-export function pickNow({ timer, blocks, tasks, today, minute }: NowInput): NowSuggestion {
+export function pickNow({ timer, blocks, tasks, today, minute, pinned }: NowInput): NowSuggestion {
   const byId = new Map(tasks.map((t) => [t.id, t]));
   if (timer.status !== 'idle') {
     return { kind: 'session', timer, task: timer.taskId ? (byId.get(timer.taskId) ?? null) : null };
@@ -41,7 +43,7 @@ export function pickNow({ timer, blocks, tasks, today, minute }: NowInput): NowS
   }
 
   const scheduledToday = new Set(blocks.map((b) => b.taskId).filter((id): id is string => id !== null));
-  const [top] = rankTasks(tasks, { today, scheduledToday });
+  const [top] = topPriorities(tasks, { today, scheduledToday, pinned }, 1);
   return top ? { kind: 'task', task: top } : { kind: 'empty' };
 }
 

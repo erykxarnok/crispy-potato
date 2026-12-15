@@ -61,6 +61,11 @@ describe('pickNow', () => {
     expect(pickNow({ timer: idle, blocks: [], tasks: [], today: TODAY, minute: 0 }).kind).toBe('empty');
   });
 
+  it('suggests the first open check-in pick before the ranked tasks', () => {
+    const s = pickNow({ timer: idle, blocks: [], tasks, today: TODAY, minute: 560, pinned: ['missing', 'a'] });
+    expect(s.kind === 'task' && s.task.id).toBe('a');
+  });
+
   it('titles blocks from the block or its task', () => {
     const map = new Map([['a', { title: 'Write' }]]);
     expect(blockTitle({ title: 'Gym', taskId: null }, map)).toBe('Gym');

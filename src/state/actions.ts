@@ -1,5 +1,6 @@
 import { createBlock, deleteBlock, updateBlock } from '@/data/blocksRepo';
 import { createCategory, deleteCategory, updateCategory } from '@/data/categoriesRepo';
+import { saveCheckin, saveReflection } from '@/data/dailyRepo';
 import {
   clearDelegation,
   createTask,
@@ -12,6 +13,7 @@ import {
   updateTask,
 } from '@/data/tasksRepo';
 import type { CategoryInput } from '@/domain/categories';
+import type { CheckinInput, ReflectionInput } from '@/domain/daily';
 import type { TimeBlockInput } from '@/domain/planner';
 import type { Quadrant } from '@/domain/quadrants';
 import type { DelegationInput, Task, TaskInput } from '@/domain/tasks';
@@ -135,4 +137,16 @@ export async function editCategory(db: Database, id: string, input: CategoryInpu
 export async function removeCategory(db: Database, id: string) {
   await deleteCategory(db, id);
   invalidate('categories', 'tasks');
+}
+
+export async function checkIn(db: Database, input: CheckinInput) {
+  const saved = await saveCheckin(db, input);
+  invalidate('daily');
+  return saved;
+}
+
+export async function reflect(db: Database, input: ReflectionInput) {
+  const saved = await saveReflection(db, input);
+  invalidate('daily');
+  return saved;
 }

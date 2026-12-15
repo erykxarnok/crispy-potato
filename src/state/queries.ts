@@ -1,5 +1,6 @@
 import { listBlocksForDate } from '@/data/blocksRepo';
 import { listCategories } from '@/data/categoriesRepo';
+import { getCheckin, getReflection } from '@/data/dailyRepo';
 import { listRecentFocusSessions, listSessionsBetween } from '@/data/sessionsRepo';
 import { listArchivedTasks, listTasks } from '@/data/tasksRepo';
 import type { DayKey } from '@/lib/dates';
@@ -9,6 +10,11 @@ import { useLiveQuery } from './liveQuery';
 export const useTasks = () => useLiveQuery(['tasks'], 'tasks', listTasks);
 
 export const useArchivedTasks = () => useLiveQuery(['tasks'], 'tasks:archived', listArchivedTasks);
+
+/** The day's check-in (with its picks); refetches when tasks change, since deleting one drops its pick. */
+export const useCheckin = (date: DayKey) => useLiveQuery(['daily', 'tasks'], `checkin:${date}`, (db) => getCheckin(db, date));
+
+export const useReflection = (date: DayKey) => useLiveQuery(['daily'], `reflection:${date}`, (db) => getReflection(db, date));
 
 export const useCategories = () => useLiveQuery(['categories'], 'categories', listCategories);
 

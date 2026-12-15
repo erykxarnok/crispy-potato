@@ -9,6 +9,7 @@ import { HeroTiles } from '@/components/today/HeroTiles';
 import { MatrixTiles } from '@/components/today/MatrixTiles';
 import { ProgressCard } from '@/components/today/ProgressCard';
 import { QuickAddCard } from '@/components/today/QuickAddCard';
+import { RhythmCard } from '@/components/today/RhythmCard';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { IconButton } from '@/components/ui/IconButton';
@@ -29,7 +30,7 @@ import { attempt } from '@/state/actionErrors';
 import { addTask, toggleTask } from '@/state/actions';
 import { useClock } from '@/state/clock';
 import { useDatabase } from '@/state/database';
-import { useBlocks, useCategories, useSessionsBetween, useTasks } from '@/state/queries';
+import { useBlocks, useCategories, useCheckin, useSessionsBetween, useTasks } from '@/state/queries';
 import { useSettings } from '@/state/settingsStore';
 import { useTimerStore } from '@/state/timerStore';
 import { space } from '@/theme/tokens';
@@ -49,6 +50,8 @@ export default function TodayScreen() {
   const categoriesQuery = useCategories();
   const blocksQuery = useBlocks(today);
   const sessionsQuery = useSessionsBetween(startOfDayMs(today), endOfDayMs(today));
+  const checkinQuery = useCheckin(today);
+  const checkin = checkinQuery.data ?? null;
 
   const tasks = useMemo(() => tasksQuery.data ?? [], [tasksQuery.data]);
   const blocks = useMemo(() => blocksQuery.data ?? [], [blocksQuery.data]);
@@ -58,8 +61,9 @@ export default function TodayScreen() {
 
   const model = useMemo(() => {
     const scheduled = new Set(blocks.map((b) => b.taskId).filter((id): id is string => id !== null));
-    const selection = selectTodayTasks(tasks, today, scheduled);
-    const top = topPriorities(tasks, { today, scheduledToday: scheduled });
+    const pinned = checkin?.taskIds ?? [];
+    const selection = selectTodayTasks(tasks, today, scheduled, pinned);
+    const top = topPriorities(tasks, { today, scheduledToday: scheduled, pinned });
     const topIds = new Set(top.map((t) => t.id));
     const blockNotes = new Map<string, string>();
     for (const b of blocks) {
@@ -78,9 +82,12 @@ export default function TodayScreen() {
         return { block, title: blockTitle(block, taskMap), done: !!task?.completedAt };
       }),
     };
-  }, [tasks, blocks, today, minute, taskMap]);
+  }, [tasks, blocks, today, minute, taskMap, checkin]);
 
-  const suggestion = useMemo(() => pickNow({ timer, blocks, tasks, today, minute }), [timer, blocks, tasks, today, minute]);
+  const suggestion = useMemo(
+    () => pickNow({ timer, blocks, tasks, today, minute, pinned: checkin?.taskIds }),
+    [timer, blocks, tasks, today, minute, checkin],
+  );
 
   const sessions = sessionsQuery.data ?? [];
   const onToggle = (task: Task) => void attempt('Could not update task', () => toggleTask(db, task));
@@ -110,6 +117,16 @@ export default function TodayScreen() {
           <IconButton icon="settings" variant="circle" accessibilityLabel="Settings" onPress={() => router.push('/settings')} />
         </View>
       </View>
+
+      {checkinQuery.data !== undefined && !error ? (
+        <RhythmCard
+          prompt={checkin ? 'none' : 'checkin'}
+          checkin={checkin}
+          reflection={null}
+          onCheckIn={() => router.push('/check-in')}
+          onReflect={() => undefined}
+        />
+      ) : null}
 
       {error ? (
         <ErrorState message={error.message} />

@@ -168,7 +168,7 @@ export default function SettingsScreen() {
       await cancelAllNotifications();
       useSettingsStore.getState().hydrate({ ...DEFAULT_SETTINGS });
       await useTimerStore.getState().resetStore();
-      invalidate('tasks', 'categories', 'blocks', 'sessions', 'settings');
+      invalidate('tasks', 'categories', 'blocks', 'sessions', 'settings', 'daily');
       router.dismissTo('/');
     } catch {
       showMessage('Reset failed', 'Nothing was deleted. Please try again.');
