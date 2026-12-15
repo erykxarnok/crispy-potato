@@ -9,7 +9,9 @@ import { addDays, dayMinuteToMs, formatClock, todayKey } from '@/lib/dates';
 import type { Database } from '@/lib/db/types';
 import { getSettings } from '@/state/settingsStore';
 
-const supported = Platform.OS === 'ios' || Platform.OS === 'android';
+// Read at call time (Platform.OS never changes while the app runs; tests switch it).
+const isSupported = () => Platform.OS === 'ios' || Platform.OS === 'android';
+const isAndroid = () => Platform.OS === 'android';
 const TIMER_CHANNEL = 'focus-timer';
 const REMINDER_CHANNEL = 'block-reminders';
 /** iOS keeps at most 64 pending local notifications; stay well below it. */
@@ -21,7 +23,7 @@ let configured = false;
 
 /** Registers the foreground handler and Android channels. Safe to call more than once. */
 export async function configureNotifications(): Promise<void> {
-  if (!supported || configured) return;
+  if (!isSupported() || configured) return;
   configured = true;
   Notifications.setNotificationHandler({
     handleNotification: async (notification) => {
@@ -54,7 +56,7 @@ export async function configureNotifications(): Promise<void> {
 export type PermissionState = 'granted' | 'denied' | 'undetermined' | 'unsupported';
 
 export async function getPermissionState(): Promise<PermissionState> {
-  if (!supported) return 'unsupported';
+  if (!isSupported()) return 'unsupported';
   try {
     const p = await Notifications.getPermissionsAsync();
     if (p.granted) return 'granted';
@@ -66,7 +68,7 @@ export async function getPermissionState(): Promise<PermissionState> {
 
 /** Asks for permission only when the system still allows prompting. */
 export async function ensureNotificationPermission(): Promise<boolean> {
-  if (!supported) return false;
+  if (!isSupported()) return false;
   try {
     const current = await Notifications.getPermissionsAsync();
     if (current.granted) return true;
@@ -96,7 +98,7 @@ export async function scheduleTimerNotification(
   endsAt: number,
   taskTitle: string | null,
 ): Promise<string | null> {
-  if (!supported || !getSettings().timerNotifications || endsAt <= Date.now()) return null;
+  if (!isSupported() || !getSettings().timerNotifications || endsAt <= Date.now()) return null;
   if (!(await hasPermission())) return null;
   const copy = PHASE_COPY[phase];
   try {
@@ -107,7 +109,14 @@ export async function scheduleTimerNotification(
         sound: 'default',
         data: { kind: 'timer', phase },
       },
-      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: endsAt, channelId: TIMER_CHANNEL },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.DATE,
+        date: endsAt,
+        channelId: TIMER_CHANNEL,
+        // Android: setAlarmClock(), which battery saving never delays, when "Alarms & reminders" is
+        // allowed. Without it expo-notifications falls back to normal (possibly late) scheduling.
+        ...(isAndroid() ? { delivery: 'alarmClock' as const } : null),
+      },
     });
   } catch {
     return null;
@@ -115,7 +124,7 @@ export async function scheduleTimerNotification(
 }
 
 export async function cancelNotification(id: string | null | undefined): Promise<void> {
-  if (!supported || !id) return;
+  if (!isSupported() || !id) return;
   try {
     await Notifications.cancelScheduledNotificationAsync(id);
   } catch {
@@ -128,7 +137,7 @@ export async function cancelNotification(id: string | null | undefined): Promise
  * planner change and when the app becomes active, so reminders always match the stored plan.
  */
 export async function syncBlockReminders(db: Database, now: number = Date.now()): Promise<void> {
-  if (!supported) return;
+  if (!isSupported()) return;
   try {
     const scheduled = await Notifications.getAllScheduledNotificationsAsync();
     await Promise.all(
@@ -155,7 +164,9 @@ export async function syncBlockReminders(db: Database, now: number = Date.now())
         content: {
           title,
           body: `${when} · ${formatClock(block.startMinute)} – ${formatClock(block.endMinute)}`,
-          data: { kind: 'block', blockId: block.id },
+          // Android: always normal scheduling, even when exact alarms are allowed. Honoured by
+          // patches/expo-notifications+58.1.11.patch; only the focus timer is exact.
+          data: isAndroid() ? { kind: 'block', blockId: block.id, inexactAlarm: true } : { kind: 'block', blockId: block.id },
         },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: fireAt, channelId: REMINDER_CHANNEL },
       });
@@ -166,7 +177,7 @@ export async function syncBlockReminders(db: Database, now: number = Date.now())
 }
 
 export async function cancelAllNotifications(): Promise<void> {
-  if (!supported) return;
+  if (!isSupported()) return;
   try {
     await Notifications.cancelAllScheduledNotificationsAsync();
   } catch {

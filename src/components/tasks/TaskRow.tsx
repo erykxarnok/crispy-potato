@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { Category } from '@/domain/categories';
-import { isOverdue, type Task } from '@/domain/tasks';
+import { delegationLabel, isOverdue, needsFollowUp, type Task } from '@/domain/tasks';
 import { formatClock, formatDuration, formatRelativeDay, parseTime, type DayKey } from '@/lib/dates';
 import { useTheme } from '@/theme/theme';
 import { radius, space } from '@/theme/tokens';
@@ -98,7 +98,9 @@ export function TaskRow({ task, category, today, onToggle, onPress, onLongPress,
     });
   }
 
-  const a11y = [task.title, done ? 'completed' : null, overdue ? 'overdue' : null].filter(Boolean).join(', ');
+  const handOff = delegationLabel(task, today, formatRelativeDay);
+  const followUpDue = needsFollowUp(task, today);
+  const a11y = [task.title, done ? 'completed' : null, overdue ? 'overdue' : null, handOff].filter(Boolean).join(', ');
 
   return (
     <PressableScale
@@ -137,6 +139,14 @@ export function TaskRow({ task, category, today, onToggle, onPress, onLongPress,
             {note}
           </Text>
         ) : null}
+        {handOff && !done ? (
+          <View style={styles.metaItem}>
+            <Icon name="send" size={13} color={followUpDue ? colors.warning : colors.textSecondary} />
+            <Text variant="caption" color={followUpDue ? colors.warning : colors.textSecondary} numberOfLines={1} style={styles.handOff}>
+              {handOff}
+            </Text>
+          </View>
+        ) : null}
         {meta.length > 0 && !done ? <View style={styles.meta}>{meta.map((m) => <View key={m.key}>{m.node}</View>)}</View> : null}
       </View>
       {onFocus && !done ? (
@@ -164,6 +174,7 @@ const styles = StyleSheet.create({
   meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.md, rowGap: space.xs },
   metaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   dot: { width: 7, height: 7, borderRadius: 4 },
+  handOff: { flexShrink: 1 },
   rank: { width: 22, height: 22, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', marginTop: -1 },
   rankText: { fontWeight: '600' },
 });

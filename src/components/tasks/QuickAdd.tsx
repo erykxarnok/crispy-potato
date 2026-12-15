@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
 import { haptics } from '@/services/haptics';
+import { reportActionError } from '@/state/actionErrors';
 import { useTheme } from '@/theme/theme';
 import { elevation, radius, space, typography } from '@/theme/tokens';
 
@@ -28,6 +29,9 @@ export function QuickAdd({ placeholder, onSubmit }: QuickAddProps) {
       await onSubmit(trimmed);
       haptics.success();
       setValue('');
+    } catch (error) {
+      // Keep the typed title so nothing is lost; the user can simply try again.
+      reportActionError('Could not add task', error);
     } finally {
       setBusy(false);
     }

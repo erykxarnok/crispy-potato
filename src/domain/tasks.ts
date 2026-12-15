@@ -26,6 +26,13 @@ export interface Task {
   completedAt: number | null;
   createdAt: number;
   updatedAt: number;
+  /** Who the task was handed to (Delegate); null when it is yours. */
+  delegatedTo: string | null;
+  delegatedAt: number | null;
+  /** When to check in with the delegate; only set on delegated tasks. */
+  followUpDate: DayKey | null;
+  /** Set when the task was let go (Eliminate). Archived tasks leave every list but can be restored. */
+  archivedAt: number | null;
 }
 
 export interface TaskInput {
@@ -52,6 +59,40 @@ export const TASK_LIMITS = {
   descriptionMax: 2000,
   estimateMax: 1440,
 } as const;
+
+export const DELEGATE_NAME_MAX = 80;
+
+export interface DelegationInput {
+  delegatedTo: string;
+  followUpDate?: DayKey | null;
+}
+
+export type DelegationErrors = Partial<Record<'delegatedTo' | 'followUpDate', string>>;
+
+/** Validates handing a task to someone else. */
+export function validateDelegation(
+  input: DelegationInput,
+): ValidationResult<{ delegatedTo: string; followUpDate: DayKey | null }, DelegationErrors> {
+  const errors: DelegationErrors = {};
+  const delegatedTo = (input.delegatedTo ?? '').trim().replace(/\s+/g, ' ');
+  if (!delegatedTo) errors.delegatedTo = 'Who is taking this on?';
+  else if (delegatedTo.length > DELEGATE_NAME_MAX) errors.delegatedTo = `Keep the name under ${DELEGATE_NAME_MAX} characters.`;
+  const followUpDate = input.followUpDate ?? null;
+  if (followUpDate !== null && !isDayKey(followUpDate)) errors.followUpDate = 'Choose a valid date.';
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  return { ok: true, value: { delegatedTo, followUpDate } };
+}
+
+/** Handed to someone else and not finished: you are waiting on them. */
+export function isWaiting(task: Pick<Task, 'delegatedTo' | 'completedAt'>): boolean {
+  return task.delegatedTo !== null && task.completedAt === null;
+}
+
+/** A delegated task that needs a check-in today: its follow-up or due date has arrived. */
+export function needsFollowUp(task: Pick<Task, 'delegatedTo' | 'completedAt' | 'followUpDate' | 'dueDate'>, today: DayKey): boolean {
+  if (!isWaiting(task)) return false;
+  return (task.followUpDate !== null && task.followUpDate <= today) || (task.dueDate !== null && task.dueDate <= today);
+}
 
 export function isPriority(value: unknown): value is Priority {
   return value === 0 || value === 1 || value === 2 || value === 3;
@@ -122,6 +163,8 @@ export interface RankContext {
   today: DayKey;
   /** Task ids with a time block scheduled today. */
   scheduledToday?: ReadonlySet<string>;
+  /** Today's check-in picks, in the order chosen; they lead "My priorities". */
+  pinned?: readonly string[];
 }
 
 const QUADRANT_WEIGHT: Record<Quadrant | 'none', number> = {
@@ -165,20 +208,38 @@ function compareDue(a: Task, b: Task): number {
   return a.dueDate < b.dueDate ? -1 : 1;
 }
 
-/** Incomplete tasks ordered by score (highest first), with stable, meaningful tie-breakers. */
+/**
+ * Your incomplete tasks ordered by score (highest first), with stable, meaningful tie-breakers.
+ * Tasks you delegated are left out: they are someone else's to do (see needsFollowUp).
+ */
 export function rankTasks(tasks: readonly Task[], ctx: RankContext): Task[] {
   return tasks
-    .filter((t) => t.completedAt === null)
+    .filter((t) => t.completedAt === null && t.delegatedTo === null)
     .map((task) => ({ task, score: taskScore(task, ctx) }))
     .sort((a, b) => b.score - a.score || compareDue(a.task, b.task) || a.task.createdAt - b.task.createdAt)
     .map((entry) => entry.task);
 }
 
-export function topPriorities(tasks: readonly Task[], ctx: RankContext, count = 3): Task[] {
-  return rankTasks(tasks, ctx).slice(0, count);
+/** The check-in picks that are still open and yours, in the order chosen. */
+export function pinnedTasks(tasks: readonly Task[], pinned: readonly string[] = []): Task[] {
+  const byId = new Map(tasks.map((t) => [t.id, t]));
+  const out: Task[] = [];
+  for (const id of pinned) {
+    const t = byId.get(id);
+    if (t && t.completedAt === null && t.delegatedTo === null && !out.includes(t)) out.push(t);
+  }
+  return out;
 }
 
-export type StatusFilter = 'active' | 'completed' | 'all';
+/** Today's top tasks: the check-in picks first, then the highest-ranked of the rest. */
+export function topPriorities(tasks: readonly Task[], ctx: RankContext, count = 3): Task[] {
+  const picks = pinnedTasks(tasks, ctx.pinned).slice(0, count);
+  const picked = new Set(picks.map((t) => t.id));
+  const rest = rankTasks(tasks, ctx).filter((t) => !picked.has(t.id));
+  return [...picks, ...rest].slice(0, count);
+}
+
+export type StatusFilter = 'active' | 'waiting' | 'completed' | 'all';
 export type DueFilter = 'any' | 'overdue' | 'today' | 'upcoming' | 'none';
 
 export interface TaskFilter {
@@ -208,16 +269,17 @@ export function countActiveFilters(filter: TaskFilter): number {
   return n;
 }
 
-export function matchesSearch(task: Pick<Task, 'title' | 'description'>, query: string): boolean {
+export function matchesSearch(task: Pick<Task, 'title' | 'description'> & Partial<Pick<Task, 'delegatedTo'>>, query: string): boolean {
   const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (terms.length === 0) return true;
-  const haystack = `${task.title}\n${task.description}`.toLowerCase();
+  const haystack = `${task.title}\n${task.description}\n${task.delegatedTo ?? ''}`.toLowerCase();
   return terms.every((term) => haystack.includes(term));
 }
 
 export function filterTasks(tasks: readonly Task[], filter: TaskFilter, today: DayKey): Task[] {
   return tasks.filter((task) => {
     if (filter.status === 'active' && task.completedAt !== null) return false;
+    if (filter.status === 'waiting' && !isWaiting(task)) return false;
     if (filter.status === 'completed' && task.completedAt === null) return false;
     if (filter.quadrant === 'unsorted' && task.quadrant !== null) return false;
     if (filter.quadrant !== 'any' && filter.quadrant !== 'unsorted' && task.quadrant !== filter.quadrant) return false;
@@ -278,30 +340,104 @@ export function sortTasks(tasks: readonly Task[], sort: TaskSort, ctx: RankConte
 }
 
 export interface TodaySelection {
-  /** Incomplete tasks due today, overdue, or scheduled today. */
+  /** Your incomplete tasks due today, overdue, scheduled today or picked at check-in. */
   open: Task[];
   /** Tasks completed today. */
   done: Task[];
+  /** Delegated tasks whose follow-up or due date has arrived. */
+  followUps: Task[];
 }
 
 export function selectTodayTasks(
   tasks: readonly Task[],
   today: DayKey,
   scheduledToday: ReadonlySet<string> = new Set(),
+  pinned: readonly string[] = [],
 ): TodaySelection {
   const open: Task[] = [];
   const done: Task[] = [];
+  const followUps: Task[] = [];
+  const picked = new Set(pinned);
   for (const task of tasks) {
     if (task.completedAt !== null) {
       if (toDayKey(task.completedAt) === today) done.push(task);
-    } else if ((task.dueDate !== null && task.dueDate <= today) || scheduledToday.has(task.id)) {
+    } else if (task.delegatedTo !== null) {
+      if (needsFollowUp(task, today)) followUps.push(task);
+    } else if ((task.dueDate !== null && task.dueDate <= today) || scheduledToday.has(task.id) || picked.has(task.id)) {
       open.push(task);
     }
   }
-  return { open: rankTasks(open, { today, scheduledToday }), done };
+  followUps.sort((a, b) => (a.followUpDate ?? a.dueDate ?? '').localeCompare(b.followUpDate ?? b.dueDate ?? '') || a.createdAt - b.createdAt);
+  return { open: rankTasks(open, { today, scheduledToday, pinned }), done, followUps };
 }
 
 export function completionRatio(done: number, open: number): number {
   const total = done + open;
   return total === 0 ? 0 : done / total;
+}
+
+export interface MatrixGroups {
+  byQuadrant: Record<Quadrant, Task[]>;
+  unsorted: Task[];
+  /** Open tasks shown in the matrix (yours and delegated). */
+  total: number;
+}
+
+/**
+ * Open tasks by quadrant. Your tasks come first in rank order; delegated tasks follow in their
+ * quadrant (usually Delegate), the soonest follow-up first, so waiting work stays visible.
+ */
+export function groupForMatrix(tasks: readonly Task[], ctx: RankContext): MatrixGroups {
+  const byQuadrant: Record<Quadrant, Task[]> = { do: [], schedule: [], delegate: [], eliminate: [] };
+  const unsorted: Task[] = [];
+  const waiting = tasks
+    .filter(isWaiting)
+    .sort((a, b) => (a.followUpDate ?? '9999').localeCompare(b.followUpDate ?? '9999') || a.createdAt - b.createdAt);
+  for (const t of [...rankTasks(tasks, ctx), ...waiting]) {
+    if (t.quadrant) byQuadrant[t.quadrant].push(t);
+    else unsorted.push(t);
+  }
+  const total = unsorted.length + QUADRANT_ORDER.reduce((n, q) => n + byQuadrant[q].length, 0);
+  return { byQuadrant, unsorted, total };
+}
+
+const QUADRANT_ORDER: readonly Quadrant[] = ['do', 'schedule', 'delegate', 'eliminate'];
+
+/** Everyone you delegated to, most recent hand-off first, without duplicates (case-insensitive). */
+export function recentDelegates(tasks: readonly Pick<Task, 'delegatedTo' | 'delegatedAt'>[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  const sorted = tasks.filter((t) => t.delegatedTo).sort((a, b) => (b.delegatedAt ?? 0) - (a.delegatedAt ?? 0));
+  for (const t of sorted) {
+    const key = t.delegatedTo!.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(t.delegatedTo!);
+  }
+  return out;
+}
+
+/** "today", "tomorrow" or "on Fri, Dec 18": for sentences. */
+export function relativeDayPhrase(day: DayKey, today: DayKey, format: (d: DayKey, t: DayKey) => string): string {
+  const label = format(day, today);
+  return /^(Today|Tomorrow|Yesterday)$/.test(label) ? label.toLowerCase() : `on ${label}`;
+}
+
+/**
+ * The line shown under a delegated task: who has it and when to check in.
+ * "Waiting on Sam · follow up Fri, Dec 18", "Follow up with Sam today", "Waiting on Sam".
+ */
+export function delegationLabel(
+  task: Pick<Task, 'delegatedTo' | 'followUpDate' | 'completedAt' | 'dueDate'>,
+  today: DayKey,
+  format: (d: DayKey, t: DayKey) => string,
+): string | null {
+  if (!task.delegatedTo) return null;
+  if (task.completedAt !== null) return `Delegated to ${task.delegatedTo}`;
+  if (task.followUpDate !== null) {
+    if (task.followUpDate < today) return `Follow up with ${task.delegatedTo} (since ${format(task.followUpDate, today)})`;
+    if (task.followUpDate === today) return `Follow up with ${task.delegatedTo} today`;
+    return `Waiting on ${task.delegatedTo} · follow up ${format(task.followUpDate, today)}`;
+  }
+  return `Waiting on ${task.delegatedTo}`;
 }

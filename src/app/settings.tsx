@@ -14,11 +14,15 @@ import { Stepper } from '@/components/ui/Stepper';
 import { Text } from '@/components/ui/Text';
 import { TextField } from '@/components/ui/TextField';
 import { Wordmark } from '@/components/ui/Wordmark';
-import { resetAllData } from '@/data/backupRepo';
+import { BackupError, describeBackup, parseBackup, type BackupContents } from '@/data/backupFormat';
+import { resetAllData, restoreAllData } from '@/data/backupRepo';
+import { loadSettings } from '@/data/settingsRepo';
 import { DEFAULT_SETTINGS, normalizeUserName, SETTING_LIMITS, USER_NAME_MAX_LENGTH, type Settings, type ThemeMode } from '@/domain/settings';
 import { confirmAction, showMessage } from '@/lib/confirm';
-import { formatHourLabel } from '@/lib/dates';
-import { exportData } from '@/services/backup';
+import { formatHourLabel, formatLongDate, toDayKey } from '@/lib/dates';
+import { LATEST_SCHEMA_VERSION } from '@/lib/db/migrations';
+import { exportData, pickBackupText } from '@/services/backup';
+import { getExactAlarmState, openExactAlarmSettings, type ExactAlarmState } from '@/services/exactAlarms';
 import {
   cancelAllNotifications,
   ensureNotificationPermission,
@@ -28,6 +32,7 @@ import {
 } from '@/services/notifications';
 import { useDatabase } from '@/state/database';
 import { invalidate } from '@/state/liveQuery';
+import { useArchivedTasks } from '@/state/queries';
 import { useSettings, useSettingsStore } from '@/state/settingsStore';
 import { useTimerStore } from '@/state/timerStore';
 import { useTheme } from '@/theme/theme';
@@ -62,6 +67,28 @@ function usePermissionState(): [PermissionState | null, () => void] {
   }, [version]);
   return [state, () => setVersion((v) => v + 1)];
 }
+
+/** Android's "Alarms & reminders" access, re-checked whenever the app returns to the foreground. */
+function useExactAlarmState(): ExactAlarmState | null {
+  const [state, setState] = useState<ExactAlarmState | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const load = () => getExactAlarmState().then((s) => alive && setState(s));
+    load();
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && load());
+    return () => {
+      alive = false;
+      sub.remove();
+    };
+  }, []);
+  return state;
+}
+
+const PRECISE_COPY: Record<'granted' | 'denied' | 'unavailable', { value: string; subtitle: string }> = {
+  granted: { value: 'On', subtitle: 'Timer alerts arrive on time' },
+  denied: { value: 'Off', subtitle: 'Alerts may arrive a few minutes late. Tap to allow' },
+  unavailable: { value: 'Unavailable', subtitle: 'This version of the app can’t use precise alerts' },
+};
 
 /** Optional first name for the Today greeting; saved when the field loses focus or on Done. */
 function ProfileCard({ name, onSave }: { name: string; onSave: (name: string) => void }) {
@@ -118,7 +145,9 @@ export default function SettingsScreen() {
   const { colors } = useTheme();
   const settings = useSettings();
   const [permission, recheckPermission] = usePermissionState();
-  const [busy, setBusy] = useState<'export' | 'reset' | null>(null);
+  const exactAlarms = useExactAlarmState();
+  const [busy, setBusy] = useState<'export' | 'restore' | 'reset' | null>(null);
+  const archivedCount = useArchivedTasks().data?.length ?? 0;
   // On narrow phones (320 pt) the steppers move under their labels instead of squeezing them.
   const compact = useWindowDimensions().width < 360;
 
@@ -152,6 +181,47 @@ export default function SettingsScreen() {
     }
   };
 
+  const onRestore = async () => {
+    let backup: BackupContents;
+    try {
+      const text = await pickBackupText();
+      if (text === null) return;
+      backup = parseBackup(text, LATEST_SCHEMA_VERSION);
+    } catch (error) {
+      showMessage('Can’t restore this file', error instanceof BackupError ? error.message : 'The file could not be read. Nothing was changed.');
+      return;
+    }
+    const exported = backup.exportedAt ? new Date(backup.exportedAt) : null;
+    const saved = exported && !Number.isNaN(exported.getTime()) ? ` from ${formatLongDate(toDayKey(exported))}` : '';
+    const ok = await confirmAction({
+      title: 'Restore this backup?',
+      message: `This backup${saved} has ${describeBackup(backup)}. Everything on this device now will be replaced by it. Export your data first if you want a copy.`,
+      confirmLabel: 'Replace my data',
+      destructive: true,
+    });
+    if (!ok) return;
+    setBusy('restore');
+    try {
+      await restoreAllData(db, backup);
+    } catch (error) {
+      console.warn('Restore failed', error);
+      showMessage('Restore failed', 'Some of the data in this backup is not valid, so nothing was changed.');
+      setBusy(null);
+      return;
+    }
+    try {
+      await cancelAllNotifications();
+      useSettingsStore.getState().hydrate(await loadSettings(db));
+      await useTimerStore.getState().resetStore();
+    } finally {
+      invalidate('tasks', 'categories', 'blocks', 'sessions', 'settings', 'daily');
+      void syncBlockReminders(db);
+      setBusy(null);
+    }
+    showMessage('Backup restored', 'Your tasks, plans, focus history and settings are back.');
+    router.dismissTo('/');
+  };
+
   const onReset = async () => {
     const ok = await confirmAction({
       title: 'Reset all data?',
@@ -166,7 +236,7 @@ export default function SettingsScreen() {
       await cancelAllNotifications();
       useSettingsStore.getState().hydrate({ ...DEFAULT_SETTINGS });
       await useTimerStore.getState().resetStore();
-      invalidate('tasks', 'categories', 'blocks', 'sessions', 'settings');
+      invalidate('tasks', 'categories', 'blocks', 'sessions', 'settings', 'daily');
       router.dismissTo('/');
     } catch {
       showMessage('Reset failed', 'Nothing was deleted. Please try again.');
@@ -269,7 +339,9 @@ export default function SettingsScreen() {
         footer={
           notificationsUnsupported
             ? 'Notifications are not available on this device.'
-            : 'Alerts are scheduled on your device, so they arrive even when doFirst is closed.'
+            : exactAlarms === 'granted' || exactAlarms === 'denied'
+              ? 'Alerts are scheduled on your device, so they arrive even when doFirst is closed. Android can hold notifications back for a few minutes to save battery. Allowing “Alarms & reminders” lets the end of a focus session or break arrive on time; while a session runs, the status bar shows an alarm icon. Block reminders always use normal scheduling.'
+              : 'Alerts are scheduled on your device, so they arrive even when doFirst is closed.'
         }>
         {notificationsBlocked ? (
           <View style={[styles.notice, { backgroundColor: colors.warningSoft }]}>
@@ -296,6 +368,25 @@ export default function SettingsScreen() {
           disabled={notificationsUnsupported}
           onValueChange={(v) => void update({ timerNotifications: v })}
         />
+        {exactAlarms !== null && exactAlarms !== 'unsupported' ? (
+          <ListRow
+            title="Precise timer alerts"
+            subtitle={PRECISE_COPY[exactAlarms].subtitle}
+            value={PRECISE_COPY[exactAlarms].value}
+            icon="clock"
+            pastel="peach"
+            accessibilityHint={exactAlarms === 'unavailable' ? undefined : 'Opens Android’s Alarms & reminders settings'}
+            onPress={
+              exactAlarms === 'unavailable'
+                ? undefined
+                : async () => {
+                    if (!(await openExactAlarmSettings())) {
+                      showMessage('Can’t open settings', 'Open Settings › Apps › doFirst › Alarms & reminders on your phone.');
+                    }
+                  }
+            }
+          />
+        ) : null}
         <ToggleRow
           title="Block reminders"
           subtitle="Before a planned time block starts"
@@ -329,6 +420,7 @@ export default function SettingsScreen() {
       <ListGroup title="General" footer={Platform.OS === 'web' ? 'Haptic feedback is only available on phones.' : undefined}>
         <ToggleRow title="Haptic feedback" icon="bolt" pastel="lime" value={settings.hapticsEnabled} disabled={Platform.OS === 'web'} onValueChange={(v) => void update({ hapticsEnabled: v })} />
         <ListRow title="Categories" icon="tag" pastel="peach" onPress={() => router.push('/categories')} />
+        <ListRow title="Archive" icon="archive" pastel="lavender" value={archivedCount ? String(archivedCount) : undefined} onPress={() => router.push('/archive')} />
         <ListRow title="Insights" icon="chart" pastel="sky" onPress={() => router.push('/analytics')} />
       </ListGroup>
 
@@ -339,6 +431,13 @@ export default function SettingsScreen() {
           icon="share"
           pastel="mint"
           onPress={busy ? undefined : () => void onExport()}
+        />
+        <ListRow
+          title={busy === 'restore' ? 'Restoring…' : 'Restore from backup'}
+          subtitle="Replace this device’s data with an export"
+          icon="restore"
+          pastel="sky"
+          onPress={busy ? undefined : () => void onRestore()}
         />
         <ListRow
           title={busy === 'reset' ? 'Deleting…' : 'Reset all data'}

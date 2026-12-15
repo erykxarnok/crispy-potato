@@ -18,6 +18,10 @@ export interface TaskRow {
   completed_at: number | null;
   created_at: number;
   updated_at: number;
+  delegated_to: string | null;
+  delegated_at: number | null;
+  follow_up_date: string | null;
+  archived_at: number | null;
 }
 
 export interface CategoryRow {
@@ -65,6 +69,10 @@ export function mapTask(row: TaskRow): Task {
     completedAt: row.completed_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    delegatedTo: row.delegated_to ?? null,
+    delegatedAt: row.delegated_at ?? null,
+    followUpDate: row.follow_up_date ?? null,
+    archivedAt: row.archived_at ?? null,
   };
 }
 
@@ -84,4 +92,27 @@ export function mapBlock(row: TimeBlockRow): TimeBlock {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
+}
+
+export interface DailyCheckinRow {
+  date: string;
+  energy: number;
+  intention: string;
+  created_at: number;
+  updated_at: number;
+}
+
+export interface DailyFocusTaskRow {
+  date: string;
+  task_id: string;
+  position: number;
+}
+
+export interface DailyReflectionRow {
+  date: string;
+  rating: number;
+  went_well: string;
+  to_improve: string;
+  created_at: number;
+  updated_at: number;
 }

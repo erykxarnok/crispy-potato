@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { QUADRANT_INFO, QUADRANTS, type Quadrant } from '@/domain/quadrants';
 import { addDays, type DayKey } from '@/lib/dates';
 import { haptics } from '@/services/haptics';
+import { reportActionError } from '@/state/actionErrors';
 import { useTheme } from '@/theme/theme';
 import { radius, space, typography } from '@/theme/tokens';
 
@@ -46,6 +47,9 @@ export function QuickAddCard({ today, openCount, onSubmit }: QuickAddCardProps) 
       await onSubmit({ title: trimmed, dueDate, quadrant });
       haptics.success();
       setValue('');
+    } catch (error) {
+      // Keep the typed title so nothing is lost; the user can simply try again.
+      reportActionError('Could not add task', error);
     } finally {
       setBusy(false);
     }

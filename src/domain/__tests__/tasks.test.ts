@@ -1,14 +1,21 @@
 import {
   DEFAULT_TASK_FILTER,
   completionRatio,
+  delegationLabel,
   filterTasks,
+  groupForMatrix,
   isOverdue,
+  isWaiting,
   matchesSearch,
+  needsFollowUp,
   rankTasks,
+  recentDelegates,
+  relativeDayPhrase,
   selectTodayTasks,
   sortTasks,
   taskScore,
   topPriorities,
+  validateDelegation,
   validateTaskInput,
   type Task,
 } from '../tasks';
@@ -31,6 +38,10 @@ function task(overrides: Partial<Task> = {}): Task {
     completedAt: null,
     createdAt: seq,
     updatedAt: seq,
+    delegatedTo: null,
+    delegatedAt: null,
+    followUpDate: null,
+    archivedAt: null,
     ...overrides,
   };
 }
@@ -173,5 +184,98 @@ describe('due grouping', () => {
     expect(items.map((t) => dueBucket(t, TODAY))).toEqual(['overdue', 'today', 'tomorrow', 'week', 'later', 'none', 'done']);
     const groups = groupByDue([items[5], items[1], items[0]], TODAY);
     expect(groups.map((g) => g.bucket)).toEqual(['overdue', 'today', 'none']);
+  });
+});
+
+describe('delegation and check-in picks', () => {
+  it('validates a hand-off', () => {
+    expect(validateDelegation({ delegatedTo: '  Sam  Lee ', followUpDate: TODAY })).toEqual({
+      ok: true,
+      value: { delegatedTo: 'Sam Lee', followUpDate: TODAY },
+    });
+    expect(validateDelegation({ delegatedTo: '' }).ok).toBe(false);
+    expect(validateDelegation({ delegatedTo: 'Sam', followUpDate: 'friday' }).ok).toBe(false);
+  });
+
+  it('knows when a delegated task needs a follow-up', () => {
+    const waiting = task({ delegatedTo: 'Sam', followUpDate: '2026-12-14' });
+    expect(isWaiting(waiting)).toBe(true);
+    expect(needsFollowUp(waiting, TODAY)).toBe(false);
+    expect(needsFollowUp(waiting, '2026-12-14')).toBe(true);
+    expect(needsFollowUp(task({ delegatedTo: 'Sam', dueDate: TODAY }), TODAY)).toBe(true);
+    expect(needsFollowUp(task({ delegatedTo: 'Sam' }), TODAY)).toBe(false);
+    expect(needsFollowUp(task({ delegatedTo: 'Sam', followUpDate: TODAY, completedAt: 1 }), TODAY)).toBe(false);
+    expect(isWaiting(task({}))).toBe(false);
+  });
+
+  it('keeps delegated tasks out of your ranking and puts check-in picks first', () => {
+    const urgent = task({ quadrant: 'do', dueDate: TODAY });
+    const handed = task({ quadrant: 'do', dueDate: TODAY, delegatedTo: 'Sam' });
+    const small = task({ quadrant: 'eliminate' });
+    const mid = task({ quadrant: 'schedule' });
+    expect(rankTasks([urgent, handed, small], { today: TODAY }).map((t) => t.id)).toEqual([urgent.id, small.id]);
+    const top = topPriorities([urgent, handed, small, mid], { today: TODAY, pinned: [small.id, handed.id, 'gone'] });
+    expect(top.map((t) => t.id)).toEqual([small.id, urgent.id, mid.id]);
+  });
+
+  it('splits today into your open tasks, picks and follow-ups', () => {
+    const due = task({ dueDate: TODAY });
+    const picked = task({});
+    const followUp = task({ delegatedTo: 'Sam', followUpDate: TODAY });
+    const later = task({ delegatedTo: 'Ana', followUpDate: '2026-12-20', dueDate: TODAY });
+    const notYet = task({ delegatedTo: 'Ana', followUpDate: '2026-12-20' });
+    const sel = selectTodayTasks([due, picked, followUp, later, notYet], TODAY, new Set(), [picked.id]);
+    expect(sel.open.map((t) => t.id).sort()).toEqual([due.id, picked.id].sort());
+    expect(sel.followUps.map((t) => t.id)).toEqual([followUp.id, later.id]);
+  });
+
+  it('filters waiting tasks and finds them by the delegate’s name', () => {
+    const mine = task({ title: 'Mine' });
+    const theirs = task({ title: 'Report', delegatedTo: 'Priya' });
+    expect(filterTasks([mine, theirs], { ...DEFAULT_TASK_FILTER, status: 'waiting' }, TODAY)).toEqual([theirs]);
+    expect(filterTasks([mine, theirs], { ...DEFAULT_TASK_FILTER, search: 'priya' }, TODAY)).toEqual([theirs]);
+  });
+});
+
+describe('groupForMatrix', () => {
+  it('keeps delegated tasks visible in their quadrant after your own', () => {
+    const mine = task({ quadrant: 'delegate', priority: 3 });
+    const late = task({ quadrant: 'delegate', delegatedTo: 'Ana', followUpDate: '2026-12-20' });
+    const soon = task({ quadrant: 'delegate', delegatedTo: 'Sam', followUpDate: '2026-12-13' });
+    const unsortedHandOff = task({ delegatedTo: 'Lee' });
+    const done = task({ quadrant: 'delegate', delegatedTo: 'Sam', completedAt: 5 });
+    const g = groupForMatrix([late, mine, soon, unsortedHandOff, done], { today: TODAY });
+    expect(g.byQuadrant.delegate.map((t) => t.id)).toEqual([mine.id, soon.id, late.id]);
+    expect(g.unsorted.map((t) => t.id)).toEqual([unsortedHandOff.id]);
+    expect(g.total).toBe(4);
+  });
+});
+
+describe('delegation labels', () => {
+  const fmt = (d: string, t: string) => (d === t ? 'Today' : d === '2026-12-13' ? 'Tomorrow' : `Day ${d.slice(8)}`);
+
+  it('says who has it and when to check in', () => {
+    expect(delegationLabel(task({}), TODAY, fmt)).toBeNull();
+    expect(delegationLabel(task({ delegatedTo: 'Sam' }), TODAY, fmt)).toBe('Waiting on Sam');
+    expect(delegationLabel(task({ delegatedTo: 'Sam', followUpDate: '2026-12-18' }), TODAY, fmt)).toBe('Waiting on Sam · follow up Day 18');
+    expect(delegationLabel(task({ delegatedTo: 'Sam', followUpDate: TODAY }), TODAY, fmt)).toBe('Follow up with Sam today');
+    expect(delegationLabel(task({ delegatedTo: 'Sam', followUpDate: '2026-12-10' }), TODAY, fmt)).toBe('Follow up with Sam (since Day 10)');
+    expect(delegationLabel(task({ delegatedTo: 'Sam', completedAt: 1 }), TODAY, fmt)).toBe('Delegated to Sam');
+  });
+
+  it('phrases days for sentences', () => {
+    expect(relativeDayPhrase('2026-12-13', TODAY, fmt)).toBe('tomorrow');
+    expect(relativeDayPhrase('2026-12-18', TODAY, fmt)).toBe('on Day 18');
+  });
+
+  it('lists recent people once each, newest first', () => {
+    expect(
+      recentDelegates([
+        task({ delegatedTo: 'sam', delegatedAt: 1 }),
+        task({ delegatedTo: 'Ana', delegatedAt: 3 }),
+        task({ delegatedTo: 'Sam', delegatedAt: 5 }),
+        task({}),
+      ]),
+    ).toEqual(['Sam', 'Ana']);
   });
 });

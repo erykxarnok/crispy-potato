@@ -5,9 +5,9 @@ import type { Database } from '@/lib/db/types';
 import { useDatabase } from './database';
 
 /** Data domains that queries can subscribe to and mutations can invalidate. */
-export type Topic = 'tasks' | 'categories' | 'blocks' | 'sessions' | 'settings';
+export type Topic = 'tasks' | 'categories' | 'blocks' | 'sessions' | 'settings' | 'daily';
 
-const versions: Record<Topic, number> = { tasks: 0, categories: 0, blocks: 0, sessions: 0, settings: 0 };
+const versions: Record<Topic, number> = { tasks: 0, categories: 0, blocks: 0, sessions: 0, settings: 0, daily: 0 };
 const listeners = new Set<() => void>();
 
 /** Marks topics as changed so every live query that depends on them refetches. */

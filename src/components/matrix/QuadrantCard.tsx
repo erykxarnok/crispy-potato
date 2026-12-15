@@ -74,11 +74,16 @@ export function QuadrantCard({ quadrant, tasks, limit, onOpen, onAdd, onTaskPres
                 activeScale={0.99}
                 activeOpacity={0.6}
                 onPress={() => onTaskPress(task)}
-                accessibilityLabel={task.title}
+                accessibilityLabel={task.delegatedTo ? `${task.title}, waiting on ${task.delegatedTo}` : task.title}
                 accessibilityHint="Move or edit this task">
                 <Text variant="footnote" numberOfLines={2}>
                   {task.title}
                 </Text>
+                {task.delegatedTo ? (
+                  <Text variant="caption" tone="secondary" numberOfLines={1}>
+                    → {task.delegatedTo}
+                  </Text>
+                ) : null}
               </PressableScale>
             </View>
           ))

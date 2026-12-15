@@ -30,6 +30,7 @@ import {
   type TaskInput,
 } from '@/domain/tasks';
 import { useLookup } from '@/hooks/useLookup';
+import { attempt } from '@/state/actionErrors';
 import { addTask, toggleTask } from '@/state/actions';
 import { useToday } from '@/state/clock';
 import { useDatabase } from '@/state/database';
@@ -42,7 +43,8 @@ type Row = { type: 'header'; key: string; label: string; count: number } | { typ
 
 const STATUS_OPTIONS = [
   { value: 'active', label: 'Active' },
-  { value: 'completed', label: 'Completed' },
+  { value: 'waiting', label: 'Waiting' },
+  { value: 'completed', label: 'Done' },
   { value: 'all', label: 'All' },
 ] as const;
 
@@ -162,7 +164,7 @@ export default function TasksScreen() {
           <Chip key={c.key} label={`${c.label}  ✕`} onPress={c.clear} accessibilityLabel={`Remove filter ${c.label}`} />
         ))}
       </ScrollView>
-      {filter.status !== 'completed' ? (
+      {filter.status === 'active' || filter.status === 'all' ? (
         <QuickAdd
           placeholder="Add a task"
           onSubmit={async (title) => {
@@ -179,6 +181,12 @@ export default function TasksScreen() {
     <LoadingState />
   ) : allTasks.length === 0 ? (
     <EmptyState doodle="plane" title="No tasks yet" message="Capture everything on your mind. You can prioritize it in the matrix afterwards." />
+  ) : filter.status === 'waiting' && !activeFilters && !filter.search ? (
+    <EmptyState
+      doodle="plane"
+      title="Nothing delegated"
+      message="Hand off urgent tasks that don’t need you: open a task and choose Delegate. They wait here until you follow up."
+    />
   ) : (
     <EmptyState
       doodle="stones"
@@ -230,7 +238,7 @@ export default function TasksScreen() {
                 task={item.task}
                 category={item.task.categoryId ? categories.get(item.task.categoryId) : null}
                 today={today}
-                onToggle={(t) => void toggleTask(db, t)}
+                onToggle={(t) => void attempt('Could not update task', () => toggleTask(db, t))}
                 onPress={(t) => router.push({ pathname: '/task-editor', params: { id: t.id } })}
               />
             </View>

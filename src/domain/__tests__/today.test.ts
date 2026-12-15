@@ -18,6 +18,10 @@ const task = (o: Partial<Task>): Task => ({
   completedAt: null,
   createdAt: 0,
   updatedAt: 0,
+  delegatedTo: null,
+  delegatedAt: null,
+  followUpDate: null,
+  archivedAt: null,
   ...o,
 });
 const block = (o: Partial<TimeBlock>): TimeBlock => ({
@@ -55,6 +59,11 @@ describe('pickNow', () => {
     const s = pickNow({ timer: idle, blocks: [], tasks, today: TODAY, minute: 560 });
     expect(s.kind === 'task' && s.task.id).toBe('b');
     expect(pickNow({ timer: idle, blocks: [], tasks: [], today: TODAY, minute: 0 }).kind).toBe('empty');
+  });
+
+  it('suggests the first open check-in pick before the ranked tasks', () => {
+    const s = pickNow({ timer: idle, blocks: [], tasks, today: TODAY, minute: 560, pinned: ['missing', 'a'] });
+    expect(s.kind === 'task' && s.task.id).toBe('a');
   });
 
   it('titles blocks from the block or its task', () => {

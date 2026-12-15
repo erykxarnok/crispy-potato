@@ -100,6 +100,63 @@ export const MIGRATIONS: readonly Migration[] = [
         ('cat_learning', 'Learning', '#7A55D6', 3, 0);
     `,
   },
+  {
+    version: 2,
+    name: 'keep untitled time blocks when their task is deleted',
+    // A block linked to a task may have no title of its own (it shows the task's title). Deleting
+    // the task sets the block's task_id to NULL, which v1's "title or task" CHECK rejected, so the
+    // whole delete failed. Before a task is deleted, copy its title into those blocks so they keep
+    // their name, time and notes. 120 characters is the block title limit in validateBlockInput.
+    sql: `
+      CREATE TRIGGER tasks_before_delete_keep_block_titles
+      BEFORE DELETE ON tasks
+      BEGIN
+        UPDATE time_blocks
+        SET title = trim(substr(trim(OLD.title), 1, 120)),
+            updated_at = CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)
+        WHERE task_id = OLD.id AND length(trim(title)) = 0;
+      END;
+    `,
+  },
+  {
+    version: 3,
+    name: 'delegation, archive, daily check-in and reflection',
+    sql: `
+      ALTER TABLE tasks ADD COLUMN delegated_to TEXT
+        CHECK (delegated_to IS NULL OR length(trim(delegated_to)) BETWEEN 1 AND 80);
+      ALTER TABLE tasks ADD COLUMN delegated_at INTEGER;
+      ALTER TABLE tasks ADD COLUMN follow_up_date TEXT
+        CHECK (follow_up_date IS NULL OR follow_up_date GLOB ${DAY_KEY_GLOB});
+      ALTER TABLE tasks ADD COLUMN archived_at INTEGER;
+      CREATE INDEX idx_tasks_archived_at ON tasks(archived_at);
+
+      CREATE TABLE daily_checkins (
+        date TEXT PRIMARY KEY NOT NULL CHECK (date GLOB ${DAY_KEY_GLOB}),
+        energy INTEGER NOT NULL CHECK (energy BETWEEN 1 AND 3),
+        intention TEXT NOT NULL DEFAULT '' CHECK (length(intention) <= 140),
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+
+      CREATE TABLE daily_focus_tasks (
+        date TEXT NOT NULL REFERENCES daily_checkins(date) ON DELETE CASCADE,
+        task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+        position INTEGER NOT NULL CHECK (position BETWEEN 0 AND 2),
+        PRIMARY KEY (date, task_id),
+        UNIQUE (date, position)
+      );
+      CREATE INDEX idx_daily_focus_tasks_task ON daily_focus_tasks(task_id);
+
+      CREATE TABLE daily_reflections (
+        date TEXT PRIMARY KEY NOT NULL CHECK (date GLOB ${DAY_KEY_GLOB}),
+        rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+        went_well TEXT NOT NULL DEFAULT '' CHECK (length(went_well) <= 500),
+        to_improve TEXT NOT NULL DEFAULT '' CHECK (length(to_improve) <= 500),
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+    `,
+  },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
