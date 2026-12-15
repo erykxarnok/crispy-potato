@@ -36,7 +36,7 @@ export default function CheckInScreen() {
 
   const shell = (child: ReactNode) => (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <ModalHeader title="Morning check-in" onCancel={() => router.back()} />
+      <ModalHeader title="Check-in" onCancel={() => router.back()} />
       {child}
     </View>
   );
@@ -81,7 +81,7 @@ function CheckInForm({ today, existing, tasks }: { today: DayKey; existing: Dail
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       <ModalHeader
-        title="Morning check-in"
+        title="Check-in"
         onCancel={() => router.back()}
         onConfirm={() => void save()}
         confirmLabel={existing ? 'Save' : 'Start'}

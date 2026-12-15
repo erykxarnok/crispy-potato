@@ -19,6 +19,7 @@ import { ErrorState, LoadingState } from '@/components/ui/StateViews';
 import { Text } from '@/components/ui/Text';
 import { UnderlineTabs } from '@/components/ui/UnderlineTabs';
 import { focusMinutesOf, pomodorosOf } from '@/domain/analytics';
+import { rhythmPrompt } from '@/domain/daily';
 import { upcomingBlocks } from '@/domain/planner';
 import { QUADRANTS, type Quadrant } from '@/domain/quadrants';
 import { selectTodayTasks, topPriorities, type Task } from '@/domain/tasks';
@@ -30,7 +31,7 @@ import { attempt } from '@/state/actionErrors';
 import { addTask, toggleTask } from '@/state/actions';
 import { useClock } from '@/state/clock';
 import { useDatabase } from '@/state/database';
-import { useBlocks, useCategories, useCheckin, useSessionsBetween, useTasks } from '@/state/queries';
+import { useBlocks, useCategories, useCheckin, useReflection, useSessionsBetween, useTasks } from '@/state/queries';
 import { useSettings } from '@/state/settingsStore';
 import { useTimerStore } from '@/state/timerStore';
 import { space } from '@/theme/tokens';
@@ -52,6 +53,8 @@ export default function TodayScreen() {
   const sessionsQuery = useSessionsBetween(startOfDayMs(today), endOfDayMs(today));
   const checkinQuery = useCheckin(today);
   const checkin = checkinQuery.data ?? null;
+  const reflectionQuery = useReflection(today);
+  const reflection = reflectionQuery.data ?? null;
 
   const tasks = useMemo(() => tasksQuery.data ?? [], [tasksQuery.data]);
   const blocks = useMemo(() => blocksQuery.data ?? [], [blocksQuery.data]);
@@ -118,13 +121,13 @@ export default function TodayScreen() {
         </View>
       </View>
 
-      {checkinQuery.data !== undefined && !error ? (
+      {checkinQuery.data !== undefined && reflectionQuery.data !== undefined && !error ? (
         <RhythmCard
-          prompt={checkin ? 'none' : 'checkin'}
+          prompt={rhythmPrompt(hour, checkin !== null, reflection !== null)}
           checkin={checkin}
-          reflection={null}
+          reflection={reflection}
           onCheckIn={() => router.push('/check-in')}
-          onReflect={() => undefined}
+          onReflect={() => router.push('/reflect')}
         />
       ) : null}
 

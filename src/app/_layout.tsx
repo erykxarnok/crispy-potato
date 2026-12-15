@@ -119,6 +119,7 @@ function Navigation() {
         <Stack.Screen name="categories" />
         <Stack.Screen name="archive" />
         <Stack.Screen name="check-in" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="reflect" options={{ presentation: 'modal' }} />
       </Stack>
     </ThemeProvider>
   );

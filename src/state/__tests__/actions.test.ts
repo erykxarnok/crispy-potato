@@ -6,7 +6,7 @@ import { Alert } from 'react-native';
 
 import { createBlock, getBlock } from '@/data/blocksRepo';
 import { NotFoundError, ValidationError } from '@/data/errors';
-import { getCheckin } from '@/data/dailyRepo';
+import { getCheckin, getReflection } from '@/data/dailyRepo';
 import { createTask, getTask, listArchivedTasks, listTasks } from '@/data/tasksRepo';
 import { createDatabase } from '@/lib/db/database';
 import { MIGRATIONS, migrate } from '@/lib/db/migrations';
@@ -14,7 +14,7 @@ import type { Database } from '@/lib/db/types';
 import { createNodeDriver, createTestDatabase } from '@/test/nodeSqlite';
 
 import { actionErrorMessage, attempt } from '../actionErrors';
-import { archiveTasks, checkIn, clearArchive, delegate, removeTask, restoreTask, takeBack, toggleTask } from '../actions';
+import { archiveTasks, checkIn, clearArchive, delegate, reflect, removeTask, restoreTask, takeBack, toggleTask } from '../actions';
 import { useTimerStore } from '../timerStore';
 
 jest.mock('@/services/haptics', () => ({
@@ -167,5 +167,33 @@ describe('check-in action', () => {
     expect(await attempt('Could not save check-in', () => checkIn(db, { date: '2026-12-15', energy: 7 }))).toBe(false);
     expect(alert).toHaveBeenCalledWith('Could not save check-in', 'How is your energy?');
     expect(await getCheckin(db, '2026-12-15')).toMatchObject({ energy: 1 });
+  });
+});
+
+describe('reflect action', () => {
+  it('saves the reflection and moves or lets go of unfinished tasks in one step', async () => {
+    const move = await createTask(db, { title: 'Draft slides', dueDate: '2026-12-14', dueTime: '09:00' });
+    const drop = await createTask(db, { title: 'Old idea', dueDate: '2026-12-15' });
+    const keep = await createTask(db, { title: 'Read', dueDate: '2026-12-15' });
+    await useTimerStore.getState().selectTask(drop.id);
+
+    await reflect(db, { date: '2026-12-15', rating: 4, wentWell: 'Shipped it' }, { tomorrow: [move.id], letGo: [drop.id] });
+
+    expect(await getReflection(db, '2026-12-15')).toMatchObject({ rating: 4, wentWell: 'Shipped it', toImprove: '' });
+    expect(await getTask(db, move.id)).toMatchObject({ dueDate: '2026-12-16', dueTime: '09:00' });
+    expect(await getTask(db, drop.id)).toMatchObject({ archivedAt: expect.any(Number) });
+    expect(await getTask(db, keep.id)).toMatchObject({ dueDate: '2026-12-15', archivedAt: null });
+    expect(useTimerStore.getState().state.taskId).toBeNull();
+  });
+
+  it('changes nothing when any part fails', async () => {
+    const move = await createTask(db, { title: 'Draft slides', dueDate: '2026-12-14' });
+    const ok = await attempt('Could not save reflection', () =>
+      reflect(db, { date: '2026-12-15', rating: 3 }, { tomorrow: [move.id], letGo: ['missing-task'] }),
+    );
+    expect(ok).toBe(false);
+    expect(alert).toHaveBeenCalledWith('Could not save reflection', 'It may have been deleted already. Nothing was changed.');
+    expect(await getReflection(db, '2026-12-15')).toBeNull();
+    expect(await getTask(db, move.id)).toMatchObject({ dueDate: '2026-12-14' });
   });
 });

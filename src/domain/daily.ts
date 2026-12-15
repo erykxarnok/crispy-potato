@@ -4,7 +4,8 @@
  */
 import { formatDuration, isDayKey, type DayKey } from '@/lib/dates';
 
-import type { ValidationResult } from './tasks';
+import { focusMinutesOf, pomodorosOf, type FocusSession } from './analytics';
+import { selectTodayTasks, type Task, type ValidationResult } from './tasks';
 
 export type Energy = 1 | 2 | 3;
 export type DayRating = 1 | 2 | 3 | 4 | 5;
@@ -148,3 +149,44 @@ export function daySummaryLine(s: DaySummaryInput): string {
   return line;
 }
 
+
+/** What the evening reflection decides for a task left open today. */
+export type CarryOver = 'keep' | 'tomorrow' | 'letGo';
+
+export const CARRY_OVER_LABELS: Record<CarryOver, string> = { keep: 'Keep', tomorrow: 'Tomorrow', letGo: 'Let go' };
+
+export interface DayReviewInput {
+  tasks: readonly Task[];
+  today: DayKey;
+  /** Ids of tasks with a block on today's plan. */
+  scheduledToday: ReadonlySet<string>;
+  /** Today's check-in picks. */
+  pinned: readonly string[];
+  /** Focus sessions recorded today. */
+  sessions: readonly FocusSession[];
+}
+
+export interface DayReview {
+  summary: DaySummaryInput;
+  /** Your open tasks that were meant for today, best first. Tasks already due later are left out. */
+  unfinished: Task[];
+}
+
+/** Everything the evening reflection shows, computed from what was recorded today. */
+export function reviewDay({ tasks, today, scheduledToday, pinned, sessions }: DayReviewInput): DayReview {
+  const selection = selectTodayTasks(tasks, today, scheduledToday, pinned);
+  const unfinished = selection.open.filter((t) => t.dueDate === null || t.dueDate <= today);
+  const byId = new Map(tasks.map((t) => [t.id, t]));
+  const picks = [...new Set(pinned)].map((id) => byId.get(id)).filter((t): t is Task => t !== undefined && t.delegatedTo === null);
+  return {
+    unfinished,
+    summary: {
+      doneCount: selection.done.length,
+      openCount: unfinished.length,
+      focusMinutes: focusMinutesOf(sessions),
+      pomodoros: pomodorosOf(sessions),
+      picks: picks.length,
+      picksDone: picks.filter((t) => t.completedAt !== null).length,
+    },
+  };
+}

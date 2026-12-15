@@ -9,6 +9,7 @@ import {
   deleteTask,
   setTaskArchived,
   setTaskCompleted,
+  setTaskDueDate,
   setTaskQuadrant,
   updateTask,
 } from '@/data/tasksRepo';
@@ -17,6 +18,7 @@ import type { CheckinInput, ReflectionInput } from '@/domain/daily';
 import type { TimeBlockInput } from '@/domain/planner';
 import type { Quadrant } from '@/domain/quadrants';
 import type { DelegationInput, Task, TaskInput } from '@/domain/tasks';
+import { addDays } from '@/lib/dates';
 import type { Database } from '@/lib/db/types';
 import { syncBlockReminders } from '@/services/notifications';
 
@@ -145,8 +147,34 @@ export async function checkIn(db: Database, input: CheckinInput) {
   return saved;
 }
 
-export async function reflect(db: Database, input: ReflectionInput) {
-  const saved = await saveReflection(db, input);
-  invalidate('daily');
+/** The evening reflection's decisions for tasks left open today. */
+export interface CarryOverPlan {
+  /** Due the day after the reflection. */
+  tomorrow?: readonly string[];
+  /** Archived (Eliminate). */
+  letGo?: readonly string[];
+}
+
+/** Saves the reflection and carries out its task decisions, all or nothing. */
+export async function reflect(db: Database, input: ReflectionInput, plan: CarryOverPlan = {}) {
+  const tomorrow = plan.tomorrow ?? [];
+  const letGo = plan.letGo ?? [];
+  const saved = await db.transaction(async (tx) => {
+    const reflection = await saveReflection(tx, input);
+    const next = addDays(reflection.date, 1);
+    for (const id of tomorrow) await setTaskDueDate(tx, id, next);
+    for (const id of letGo) await setTaskArchived(tx, id, true);
+    return reflection;
+  });
+  if (letGo.length > 0) {
+    const timerTask = useTimerStore.getState().state.taskId;
+    if (timerTask && letGo.includes(timerTask)) await useTimerStore.getState().selectTask(null);
+    invalidate('daily', 'tasks', 'blocks');
+    void syncBlockReminders(db);
+  } else if (tomorrow.length > 0) {
+    invalidate('daily', 'tasks');
+  } else {
+    invalidate('daily');
+  }
   return saved;
 }

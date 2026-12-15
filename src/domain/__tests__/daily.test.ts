@@ -1,4 +1,35 @@
-import { daySummaryLine, REFLECTION_HOUR, rhythmPrompt, validateCheckin, validateReflection } from '../daily';
+import type { FocusSession } from '../analytics';
+import { daySummaryLine, REFLECTION_HOUR, reviewDay, rhythmPrompt, validateCheckin, validateReflection } from '../daily';
+import type { Task } from '../tasks';
+
+const TODAY = '2026-12-15';
+const NOON = new Date(2026, 11, 15, 12).getTime();
+
+function task(id: string, overrides: Partial<Task> = {}): Task {
+  return {
+    id,
+    title: id,
+    description: '',
+    dueDate: null,
+    dueTime: null,
+    priority: 0,
+    estimatedMinutes: null,
+    categoryId: null,
+    quadrant: null,
+    completedAt: null,
+    createdAt: 0,
+    updatedAt: 0,
+    delegatedTo: null,
+    delegatedAt: null,
+    followUpDate: null,
+    archivedAt: null,
+    ...overrides,
+  };
+}
+
+function session(seconds: number, outcome: FocusSession['outcome'] = 'completed', phase: FocusSession['phase'] = 'focus'): FocusSession {
+  return { id: String(seconds), taskId: null, taskTitle: null, phase, outcome, plannedSeconds: 1500, actualSeconds: seconds, startedAt: NOON, endedAt: NOON };
+}
 
 describe('validateCheckin', () => {
   it('normalizes the intention and removes duplicate picks', () => {
@@ -60,5 +91,37 @@ describe('daySummaryLine', () => {
     expect(daySummaryLine({ doneCount: 0, openCount: 0, focusMinutes: 0, pomodoros: 0, picks: 0, picksDone: 0 })).toBe(
       'Nothing recorded today, and that’s okay.',
     );
+  });
+});
+
+describe('reviewDay', () => {
+  const tasks = [
+    task('overdue', { dueDate: '2026-12-14' }),
+    task('due', { dueDate: TODAY }),
+    task('picked'),
+    task('scheduled'),
+    task('later-but-scheduled', { dueDate: '2026-12-20' }),
+    task('done-pick', { completedAt: NOON }),
+    task('waiting', { dueDate: TODAY, delegatedTo: 'Sam' }),
+    task('someday'),
+  ];
+
+  it('lists your open tasks meant for today and summarizes what was recorded', () => {
+    const review = reviewDay({
+      tasks,
+      today: TODAY,
+      scheduledToday: new Set(['scheduled', 'later-but-scheduled']),
+      pinned: ['picked', 'done-pick', 'waiting', 'gone'],
+      sessions: [session(1500), session(900, 'skipped'), session(300, 'completed', 'short_break')],
+    });
+    expect(review.unfinished.map((t) => t.id).sort()).toEqual(['due', 'overdue', 'picked', 'scheduled']);
+    expect(review.summary).toEqual({ doneCount: 1, openCount: 4, focusMinutes: 40, pomodoros: 1, picks: 2, picksDone: 1 });
+  });
+
+  it('is empty on a day with nothing recorded', () => {
+    expect(reviewDay({ tasks: [task('someday')], today: TODAY, scheduledToday: new Set(), pinned: [], sessions: [] })).toEqual({
+      unfinished: [],
+      summary: { doneCount: 0, openCount: 0, focusMinutes: 0, pomodoros: 0, picks: 0, picksDone: 0 },
+    });
   });
 });
