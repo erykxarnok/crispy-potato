@@ -14,11 +14,14 @@ import { Stepper } from '@/components/ui/Stepper';
 import { Text } from '@/components/ui/Text';
 import { TextField } from '@/components/ui/TextField';
 import { Wordmark } from '@/components/ui/Wordmark';
-import { resetAllData } from '@/data/backupRepo';
+import { BackupError, describeBackup, parseBackup, type BackupContents } from '@/data/backupFormat';
+import { resetAllData, restoreAllData } from '@/data/backupRepo';
+import { loadSettings } from '@/data/settingsRepo';
 import { DEFAULT_SETTINGS, normalizeUserName, SETTING_LIMITS, USER_NAME_MAX_LENGTH, type Settings, type ThemeMode } from '@/domain/settings';
 import { confirmAction, showMessage } from '@/lib/confirm';
-import { formatHourLabel } from '@/lib/dates';
-import { exportData } from '@/services/backup';
+import { formatHourLabel, formatLongDate, toDayKey } from '@/lib/dates';
+import { LATEST_SCHEMA_VERSION } from '@/lib/db/migrations';
+import { exportData, pickBackupText } from '@/services/backup';
 import {
   cancelAllNotifications,
   ensureNotificationPermission,
@@ -119,7 +122,7 @@ export default function SettingsScreen() {
   const { colors } = useTheme();
   const settings = useSettings();
   const [permission, recheckPermission] = usePermissionState();
-  const [busy, setBusy] = useState<'export' | 'reset' | null>(null);
+  const [busy, setBusy] = useState<'export' | 'restore' | 'reset' | null>(null);
   const archivedCount = useArchivedTasks().data?.length ?? 0;
   // On narrow phones (320 pt) the steppers move under their labels instead of squeezing them.
   const compact = useWindowDimensions().width < 360;
@@ -152,6 +155,47 @@ export default function SettingsScreen() {
     } finally {
       setBusy(null);
     }
+  };
+
+  const onRestore = async () => {
+    let backup: BackupContents;
+    try {
+      const text = await pickBackupText();
+      if (text === null) return;
+      backup = parseBackup(text, LATEST_SCHEMA_VERSION);
+    } catch (error) {
+      showMessage('Can’t restore this file', error instanceof BackupError ? error.message : 'The file could not be read. Nothing was changed.');
+      return;
+    }
+    const exported = backup.exportedAt ? new Date(backup.exportedAt) : null;
+    const saved = exported && !Number.isNaN(exported.getTime()) ? ` from ${formatLongDate(toDayKey(exported))}` : '';
+    const ok = await confirmAction({
+      title: 'Restore this backup?',
+      message: `This backup${saved} has ${describeBackup(backup)}. Everything on this device now will be replaced by it. Export your data first if you want a copy.`,
+      confirmLabel: 'Replace my data',
+      destructive: true,
+    });
+    if (!ok) return;
+    setBusy('restore');
+    try {
+      await restoreAllData(db, backup);
+    } catch (error) {
+      console.warn('Restore failed', error);
+      showMessage('Restore failed', 'Some of the data in this backup is not valid, so nothing was changed.');
+      setBusy(null);
+      return;
+    }
+    try {
+      await cancelAllNotifications();
+      useSettingsStore.getState().hydrate(await loadSettings(db));
+      await useTimerStore.getState().resetStore();
+    } finally {
+      invalidate('tasks', 'categories', 'blocks', 'sessions', 'settings', 'daily');
+      void syncBlockReminders(db);
+      setBusy(null);
+    }
+    showMessage('Backup restored', 'Your tasks, plans, focus history and settings are back.');
+    router.dismissTo('/');
   };
 
   const onReset = async () => {
@@ -342,6 +386,13 @@ export default function SettingsScreen() {
           icon="share"
           pastel="mint"
           onPress={busy ? undefined : () => void onExport()}
+        />
+        <ListRow
+          title={busy === 'restore' ? 'Restoring…' : 'Restore from backup'}
+          subtitle="Replace this device’s data with an export"
+          icon="restore"
+          pastel="sky"
+          onPress={busy ? undefined : () => void onRestore()}
         />
         <ListRow
           title={busy === 'reset' ? 'Deleting…' : 'Reset all data'}
