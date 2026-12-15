@@ -53,6 +53,9 @@ function defaultCategoryInsert(): string {
 export async function resetAllData(db: Database): Promise<void> {
   await db.transaction(async (tx) => {
     await tx.exec(`
+      DELETE FROM daily_focus_tasks;
+      DELETE FROM daily_checkins;
+      DELETE FROM daily_reflections;
       DELETE FROM focus_sessions;
       DELETE FROM time_blocks;
       DELETE FROM timer_state;

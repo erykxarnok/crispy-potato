@@ -18,6 +18,10 @@ const task = (o: Partial<Task>): Task => ({
   completedAt: null,
   createdAt: 0,
   updatedAt: 0,
+  delegatedTo: null,
+  delegatedAt: null,
+  followUpDate: null,
+  archivedAt: null,
   ...o,
 });
 const block = (o: Partial<TimeBlock>): TimeBlock => ({

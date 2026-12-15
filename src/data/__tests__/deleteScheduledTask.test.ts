@@ -53,7 +53,7 @@ describe('deleting a scheduled task', () => {
     const otherBlock = await scheduleLikePlanner(db, other.id, 1080);
 
     expect(await migrate(db)).toBe(LATEST_SCHEMA_VERSION);
-    expect(LATEST_SCHEMA_VERSION).toBe(2);
+    expect(LATEST_SCHEMA_VERSION).toBeGreaterThanOrEqual(2);
 
     await expect(deleteTask(db, task.id)).resolves.toBeUndefined();
     expect(await getTask(db, task.id)).toBeNull();
@@ -83,8 +83,8 @@ describe('deleting a scheduled task', () => {
       await db.close();
     });
 
-    it('runs migration v2 on a fresh database', async () => {
-      expect(await getSchemaVersion(db)).toBe(2);
+    it('includes migration v2 on a fresh database', async () => {
+      expect(await getSchemaVersion(db)).toBe(LATEST_SCHEMA_VERSION);
       const trigger = await db.first<{ name: string }>(
         "SELECT name FROM sqlite_master WHERE type = 'trigger' AND name = 'tasks_before_delete_keep_block_titles'",
       );
