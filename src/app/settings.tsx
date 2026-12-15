@@ -22,6 +22,7 @@ import { confirmAction, showMessage } from '@/lib/confirm';
 import { formatHourLabel, formatLongDate, toDayKey } from '@/lib/dates';
 import { LATEST_SCHEMA_VERSION } from '@/lib/db/migrations';
 import { exportData, pickBackupText } from '@/services/backup';
+import { getExactAlarmState, openExactAlarmSettings, type ExactAlarmState } from '@/services/exactAlarms';
 import {
   cancelAllNotifications,
   ensureNotificationPermission,
@@ -66,6 +67,28 @@ function usePermissionState(): [PermissionState | null, () => void] {
   }, [version]);
   return [state, () => setVersion((v) => v + 1)];
 }
+
+/** Android's "Alarms & reminders" access, re-checked whenever the app returns to the foreground. */
+function useExactAlarmState(): ExactAlarmState | null {
+  const [state, setState] = useState<ExactAlarmState | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const load = () => getExactAlarmState().then((s) => alive && setState(s));
+    load();
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && load());
+    return () => {
+      alive = false;
+      sub.remove();
+    };
+  }, []);
+  return state;
+}
+
+const PRECISE_COPY: Record<'granted' | 'denied' | 'unavailable', { value: string; subtitle: string }> = {
+  granted: { value: 'On', subtitle: 'Timer alerts arrive on time' },
+  denied: { value: 'Off', subtitle: 'Alerts may arrive a few minutes late. Tap to allow' },
+  unavailable: { value: 'Unavailable', subtitle: 'This version of the app can’t use precise alerts' },
+};
 
 /** Optional first name for the Today greeting; saved when the field loses focus or on Done. */
 function ProfileCard({ name, onSave }: { name: string; onSave: (name: string) => void }) {
@@ -122,6 +145,7 @@ export default function SettingsScreen() {
   const { colors } = useTheme();
   const settings = useSettings();
   const [permission, recheckPermission] = usePermissionState();
+  const exactAlarms = useExactAlarmState();
   const [busy, setBusy] = useState<'export' | 'restore' | 'reset' | null>(null);
   const archivedCount = useArchivedTasks().data?.length ?? 0;
   // On narrow phones (320 pt) the steppers move under their labels instead of squeezing them.
@@ -315,7 +339,9 @@ export default function SettingsScreen() {
         footer={
           notificationsUnsupported
             ? 'Notifications are not available on this device.'
-            : 'Alerts are scheduled on your device, so they arrive even when doFirst is closed.'
+            : exactAlarms === 'granted' || exactAlarms === 'denied'
+              ? 'Alerts are scheduled on your device, so they arrive even when doFirst is closed. Android can hold notifications back for a few minutes to save battery. Allowing “Alarms & reminders” lets the end of a focus session or break arrive on time; while a session runs, the status bar shows an alarm icon. Block reminders always use normal scheduling.'
+              : 'Alerts are scheduled on your device, so they arrive even when doFirst is closed.'
         }>
         {notificationsBlocked ? (
           <View style={[styles.notice, { backgroundColor: colors.warningSoft }]}>
@@ -342,6 +368,25 @@ export default function SettingsScreen() {
           disabled={notificationsUnsupported}
           onValueChange={(v) => void update({ timerNotifications: v })}
         />
+        {exactAlarms !== null && exactAlarms !== 'unsupported' ? (
+          <ListRow
+            title="Precise timer alerts"
+            subtitle={PRECISE_COPY[exactAlarms].subtitle}
+            value={PRECISE_COPY[exactAlarms].value}
+            icon="clock"
+            pastel="peach"
+            accessibilityHint={exactAlarms === 'unavailable' ? undefined : 'Opens Android’s Alarms & reminders settings'}
+            onPress={
+              exactAlarms === 'unavailable'
+                ? undefined
+                : async () => {
+                    if (!(await openExactAlarmSettings())) {
+                      showMessage('Can’t open settings', 'Open Settings › Apps › doFirst › Alarms & reminders on your phone.');
+                    }
+                  }
+            }
+          />
+        ) : null}
         <ToggleRow
           title="Block reminders"
           subtitle="Before a planned time block starts"
