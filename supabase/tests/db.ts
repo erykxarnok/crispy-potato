@@ -71,7 +71,7 @@ export class TestDb {
   }
 }
 
-export function useTestDb(): TestDb {
+export function setUpTestDb(): TestDb {
   const db = new TestDb();
   beforeAll(() => db.open());
   beforeEach(() => db.begin());

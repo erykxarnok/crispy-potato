@@ -2,8 +2,13 @@
   "name": "strikecode",
   "version": "0.1.0",
   "private": true,
-  "engines": { "node": ">=22.13" },
-  "workspaces": ["apps/*", "packages/*"],
+  "engines": {
+    "node": ">=22.13"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
     "mobile": "npm run start -w @strikecode/mobile",
     "db:up": "node scripts/local-backend.mjs up",
@@ -14,7 +19,9 @@
     "typecheck": "tsc -p packages/core && tsc -p supabase && tsc -p apps/mobile",
     "test": "jest --selectProjects core functions mobile",
     "test:db": "jest --selectProjects db --runInBand",
-    "check": "npm run typecheck && npm run lint && npm test"
+    "check": "npm run typecheck && npm run lint && npm test",
+    "test:e2e": "npm run build:web && node --test e2e/*.test.mjs",
+    "build:web": "cd apps/mobile && expo export --platform web --output-dir dist"
   },
   "devDependencies": {
     "@types/jest": "^30.0.0",
@@ -25,6 +32,11 @@
     "jest": "^30.5.2",
     "jest-expo": "~58.0.16",
     "pg": "^8.23.1",
+    "playwright": "1.63.0",
     "typescript": "~6.0.3"
+  },
+  "overrides": {
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
   }
 }

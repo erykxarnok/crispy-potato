@@ -1,6 +1,6 @@
-import { useTestDb } from './db.ts';
+import { setUpTestDb } from './db.ts';
 
-const db = useTestDb();
+const db = setUpTestDb();
 
 describe('every table', () => {
   it('has row-level security, and gives signed-out visitors nothing', async () => {

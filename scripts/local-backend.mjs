@@ -6,6 +6,7 @@
 //   serve   run the gateway on http://127.0.0.1:54321 (needed by the app and the API tests)
 //   down    remove the containers and their data
 import { execFileSync, spawnSync } from 'node:child_process';
+import { Buffer } from 'node:buffer';
 import { createHmac, randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
@@ -173,7 +174,7 @@ async function serve() {
     'access-control-allow-origin': '*',
     'access-control-allow-headers': '*, authorization, apikey, content-type, x-client-info, prefer, accept-profile, content-profile, range',
     'access-control-allow-methods': 'GET,POST,PATCH,PUT,DELETE,HEAD,OPTIONS',
-    'access-control-expose-headers': 'content-range',
+    'access-control-expose-headers': 'content-range, x-supabase-api-version',
   };
   const server = http.createServer(async (req, res) => {
     if (req.method === 'OPTIONS') return res.writeHead(204, cors).end();

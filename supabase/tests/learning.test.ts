@@ -1,6 +1,6 @@
-import { useTestDb } from './db.ts';
+import { setUpTestDb } from './db.ts';
 
-const db = useTestDb();
+const db = setUpTestDb();
 type Result = { course_completed: boolean; streak_days: number; new_achievements: string[] };
 const complete = async (user: string, slug: string, seconds = 60) =>
   (await db.as<{ r: Result }>(user, 'select public.complete_lesson($1, $2) as r', [await db.lesson(slug), seconds]))[0]!.r;
@@ -101,10 +101,12 @@ describe('account deletion', () => {
     const [learner, other] = [await db.user(), await db.user()];
     await complete(learner, 'reading-a-space');
     await complete(other, 'reading-a-space');
+    const anonymousRecords = () => db.admin(`select 1 from public.audit_logs where action = 'account_deleted' and actor_id is null and entity_id is null`);
+    const before = (await anonymousRecords()).length;
     await db.as(learner, 'select public.delete_my_account()', [], recent);
     expect(await db.admin('select id from auth.users where id = any($1)', [[learner, other]])).toEqual([{ id: other }]);
     expect(await db.admin('select user_id from public.training_sessions where user_id = any($1)', [[learner, other]])).toEqual([{ user_id: other }]);
-    expect(await db.admin(`select 1 from public.audit_logs where action = 'account_deleted' and actor_id is null and entity_id is null`)).toHaveLength(1);
+    expect(await anonymousRecords()).toHaveLength(before + 1);
   });
 
   it('does not let an administrator lock everyone out', async () => {

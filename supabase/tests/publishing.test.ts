@@ -1,6 +1,6 @@
-import { useTestDb } from './db.ts';
+import { setUpTestDb } from './db.ts';
 
-const db = useTestDb();
+const db = setUpTestDb();
 
 async function draftLesson(editor: string) {
   const [course] = await db.as<{ id: string }>(

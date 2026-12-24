@@ -1,0 +1,19 @@
+# Used by the Supabase CLI (linking, db push, functions deploy). See DEPLOYMENT.md.
+project_id = "strikecode"
+
+[db]
+major_version = 17
+
+[auth]
+site_url = "strikecode://"
+enable_signup = true
+minimum_password_length = 10
+
+[auth.email]
+enable_signup = true
+enable_confirmations = true
+otp_length = 6
+otp_expiry = 3600
+
+[functions.lesson-playback]
+verify_jwt = true
