@@ -41,3 +41,14 @@ example
 # generated native folders
 /ios
 /android
+
+# STRIKECODE
+.env
+.env.*
+!.env.example
+supabase/.local-secrets.json
+supabase/.temp/
+apps/*/ios/
+apps/*/android/
+coverage/
+.next/

@@ -1,9 +1,14 @@
-/** @type {import('jest').Config} */
+const node = {
+  testEnvironment: 'node',
+  transform: { '\\.[jt]sx?$': ['babel-jest', { configFile: false, presets: ['babel-preset-expo'] }] },
+};
+
 module.exports = {
-  preset: 'jest-expo',
-  testMatch: ['<rootDir>/src/**/__tests__/**/*.test.ts?(x)'],
-  moduleNameMapper: {
-    '^@/(.*)$': '<rootDir>/src/$1',
-  },
-  collectCoverageFrom: ['src/domain/**/*.ts', 'src/data/**/*.ts', 'src/lib/**/*.ts', '!src/lib/db/open.ts'],
+  projects: [
+    { ...node, displayName: 'core', rootDir: '<rootDir>/packages/core' },
+    { ...node, displayName: 'functions', rootDir: '<rootDir>/supabase/functions' },
+    // Needs the local backend: npm run db:up, then npm run backend in another terminal.
+    { ...node, displayName: 'db', rootDir: '<rootDir>/supabase/tests' },
+    '<rootDir>/apps/mobile',
+  ],
 };
